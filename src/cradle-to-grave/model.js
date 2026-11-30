@@ -133,7 +133,7 @@ function newRide(tr, o) {
     const servo = (vt, up, dn) => clamp(3 * (vt - R.v), -(dn || 5), up || 3);
     if (m.mode === 'free') a = ag - .0011 * R.drag * R.v * Math.abs(R.v) - .012 * G * Math.sign(R.v);
     else if (m.mode === 'pulse') { pulseT += dt; const u = (R.s - tr.s0[3]) / (tr.s0[4] - tr.s0[3]), per = lerp(8, 3.4, u), ph = (pulseT % per) / per; R.squeeze = Math.pow(Math.max(0, Math.sin(PI * ph)), 2); a = servo(.25 + m.v * R.squeeze * lerp(.7, 1.5, u), 2.5, 4); }
-    else if (m.mode === 'hold') { if (!R.held) { R.holdT += dt; a = servo(R.holdT < 1.5 ? m.v : 0, 2, 3); if (R.holdT > 10) R.held = true; } else a = servo(m.v, 1.2, 3); }
+    else if (m.mode === 'hold') { if (!R.held) { R.holdT += dt; a = servo(R.holdT < 1.5 ? m.v : 0, 2, 3); if (R.holdT > 15) R.held = true; } else a = servo(m.v, 1.2, 3); }
     else if (m.mode === 'fade') { const u = (R.s - tr.s0[11]) / (tr.s0[12] - tr.s0[11]); a = servo(lerp(m.v, .35, sstep(.1, .95, u)), 2, 3); }
     else a = servo(m.v, 3, m.tag === 'brake' || m.tag === 'catch' ? 9 : 5);
     R.v += a * dt; const ds = R.v * dt; R.s += ds; R.t += dt;
@@ -158,7 +158,7 @@ function newRide(tr, o) {
       const phi = spec.phi[c === 0 ? 0 : (c < 0 ? 1 : 2)] || spec.phi[0];
       R.occ.push({ st: R.st, S, C: R.C, phi, choice: c, given: !!R.given[R.st], t: R.t }); R.regen = regenerate(R.occ, m0, q);
       R.events.push({ type: 'cut', st: R.st, S, C: R.C, w: R.regen.w, m: R.regen.m });
-      R.C = 0; R.short = 0; R.Snow = 0; R.choice = 0; R.u = 0; R.st++; if (R.st >= NST) { R.st = NST - 1; R.done = true; R.v = 0; R.events.push({ type: 'end' }); } }
+      R.C = 0; R.short = 0; R.Snow = 0; R.choice = 0; R.u = 0; R.st++; if (R.st >= NST) { R.st = NST - 1; R.u = 1; R.done = true; R.v = 0; R.events.push({ type: 'end' }); } }
     heart(dt);
   };
   function heart(dt) {

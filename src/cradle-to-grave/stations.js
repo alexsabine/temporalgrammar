@@ -87,16 +87,26 @@ const others = [];                                    /* every figure met on the
 (function () { const g = G(), r = RIDE.rng(66), n = 420, box = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat({ color: 0x8e96a3, rough: .8, spec: .25, bump: .8, speck: .3 }), n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V3(), p = new V3(); let k = 0;
   const c0 = P(S0(6) + 110, 0, 0); for (let i = -14; i <= 14 && k < n; i++) for (let j = -14; j <= 14 && k < n; j++) { if (r() < .5) continue; const x = c0.x + i * 12, z = c0.z + j * 12; let near = false; for (let s = S0(6); s < S0(7) + 40; s += 4) { P(s, 0, 0, p); if (Math.hypot(p.x - x, p.z - z) < 7.5) { near = true; break; } } if (near) continue; const h = 3 + Math.floor(r() * 7) * 3; sc.set(5, h, 5); p.set(x, yMin[6] - 2.2 + h / 2, z); m4.compose(p, q, sc); box.setMatrixAt(k++, m4); }
   box.count = k; box.castShadow = false; box.receiveShadow = true; g.add(box);
-  let ls = 0, le = 0; for (let i = 0; i < TR.N; i++) { if (TR.meta[i].tag === 'lift') { if (!ls) ls = i * .5; le = i * .5; } }
+  const legM0 = 0; let ls = 0, le = 0; for (let i = 0; i < TR.N; i++) { if (TR.meta[i].tag === 'lift') { if (!ls) ls = i * .5; le = i * .5; } }
   /* the golden compasses stand over the way where it divides */
   const legM = new THREE.MeshPhysicalMaterial({ color: 0xe0ae35, metalness: 1, roughness: .2 }), cs = forkAt[6]; for (const s of [-1, 1]) { const leg = mesh(new THREE.CylinderGeometry(.12, .5, 24, 16), legM, 0, 0, 0, g); seat(leg, cs, s * 6.5, 10.5); leg.rotateZ(s * .52); } seat(mesh(new THREE.SphereGeometry(1.1, 24, 16), legM, 0, 0, 0, g), cs, 0, 21.4);
-  /* walls of falling stripes beside the lift: watch them, and at the top the still world will seem to rise */
-  const stripeM = new THREE.ShaderMaterial({ uniforms: { uT: SU.uT, uOn: { value: 1 }, uCam: SU.uCam }, side: THREE.DoubleSide, fog: false, vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
-    fragmentShader: 'uniform float uT,uOn; uniform vec3 uCam; varying vec2 vUv; varying vec3 vW; void main(){ float y=vUv.y*26.+uT*2.2*uOn; float b=smoothstep(.42,.5,abs(fract(y)-.5)*1.0+.0); float e=smoothstep(0.,.08,vUv.x)*smoothstep(1.,.92,vUv.x)*smoothstep(0.,.05,vUv.y)*smoothstep(1.,.95,vUv.y); vec3 c=mix(vec3(.05,.07,.11),vec3(.8,.85,.95),b)*e; float d=length(vW-uCam); gl_FragColor=vec4(mix(vec3(.5,.545,.6),c,exp(-d*.006)),1.); }' });
-  for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(le - ls + 20, 30), stripeM); seat(w, (ls + le) / 2, s * 5.5, 4); w.rotateY(PI / 2); g.add(w); }
+  /* beside the lift the walls are rulers: everything here is measured */
+  const stripeM = new THREE.ShaderMaterial({ uniforms: { uCam: SU.uCam }, side: THREE.DoubleSide, fog: false, vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+    fragmentShader: 'uniform vec3 uCam; varying vec2 vUv; varying vec3 vW; void main(){ float x=vUv.x*118.; float f=abs(fract(x)-.5); float major=step(.5,mod(floor(x),10.)<.5?1.:0.), mid=step(.5,mod(floor(x),5.)<.5?1.:0.); float len=major>.5?.5:(mid>.5?.34:.2); float tick=smoothstep(.06,.03,f)*step(vUv.y,len); float edge=smoothstep(.012,.0,abs(vUv.y-.004)); vec3 c=mix(vec3(.86,.8,.62),vec3(.08,.09,.12),max(tick,edge)); c*=.75+.25*smoothstep(0.,.6,vUv.y); float d=length(vW-uCam); gl_FragColor=vec4(mix(vec3(.5,.545,.6),c,exp(-d*.006)),1.); }' });
+  for (const sd of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(le - ls + 20, 7), stripeM); seat(w, (ls + le) / 2, sd * 4.2, 1.4); w.rotateY(PI / 2); g.add(w); }
+  /* at the top: two bars across rails that run away from you. Which is longer? Then the compasses try them. */
+  const plate = new THREE.Group(), cv = document.createElement('canvas'); cv.width = 1024; cv.height = 768; { const c = cv.getContext('2d'); c.fillStyle = '#f4eedd'; c.fillRect(0, 0, 1024, 768); c.strokeStyle = '#1c2233'; c.lineWidth = 5; const vx = 512, vy = 40;
+    for (const x0 of [150, 874]) { c.beginPath(); c.moveTo(x0, 760); c.lineTo(vx + (x0 - vx) * .06, vy + 40); c.stroke(); } c.lineWidth = 3; for (let k = 0; k < 15; k++) { const f = Math.pow(.8, k), y = vy + 40 + (720 - 40) * f, hw = 362 * (y - vy) / (760 - vy) + 30 * f; c.beginPath(); c.moveTo(vx - hw, y); c.lineTo(vx + hw, y); c.stroke(); }
+    c.strokeStyle = '#8a671a'; c.lineWidth = 6; c.strokeRect(14, 14, 996, 740); }
+  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8; const PW = 9, PH = 6.75; plate.add(new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ map: tex, fog: false, color: 0xd8d2c4 })));
+  const goldB = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.02, .22), fog: false }), barL = 2.5, yLo = -1.75, yHi = 1.55; for (const y of [yLo, yHi]) { const bm = new THREE.Mesh(new THREE.BoxGeometry(barL, .17, .05), goldB); bm.position.set(0, y, .04); plate.add(bm); }
+  const comp = new THREE.Group(), legG = new THREE.CylinderGeometry(.035, .012, 2.3, 10).translate(0, -1.15, 0), ang = Math.asin(barL / 2 / 2.3); for (const sd of [-1, 1]) { const lg = new THREE.Mesh(legG, legM); lg.rotation.z = sd * ang; comp.add(lg); } comp.add(new THREE.Mesh(new THREE.SphereGeometry(.11, 14, 10), legM)); comp.position.set(0, 6, .14); plate.add(comp);
+  let sm = 0; for (let i = 0; i < TR.N; i++) if (TR.meta[i].tag === 'summit') { sm = i * .5; break; } seat(plate, sm + 12.5, 0, 5.4); plate.rotateY(PI); plate.rotateX(.3); g.add(plate); const legH = 2.3 * Math.cos(ang);
   /* cubes of wire at the top. Which face is the front? */
   const cubes = []; for (let k2 = 0; k2 < 5; k2++) { const c = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(3, 3, 3)), new THREE.LineBasicMaterial({ color: 0xe8edf5, fog: false })); P(le + 12 + k2 * 2, (k2 % 2 ? 1 : -1) * (9 + k2 * 3), 3 + (k2 % 3) * 3, c.position); g.add(c); cubes.push(c); }
-  SETS[6] = { g, update(E) { cubes.forEach((c, k2) => { c.rotation.y = E.t * .25 + k2; c.rotation.x = .615; }); stripeM.uniforms.uOn.value = 1; } }; })();
+  SETS[6] = { g, plate, update(E) { cubes.forEach((c, k2) => { c.rotation.y = E.t * .25 + k2; c.rotation.x = .615; });
+      const h = E.st === 6 ? E.R.holdT : (E.st > 6 ? 99 : 0), k1 = RIDE.sstep(4.2, 5.6, h), k2 = RIDE.sstep(7.2, 8.4, h); comp.position.y = lerp(lerp(6, yLo + legH, k1), yHi + legH, k2); comp.visible = h > 3.8;
+      if (E.st === 6 && E.s > sm - 14 && !E.R.held) { E.attn = plate.position; E.attnW = .9; } plate.position.y += 0; plate.visible = E.st === 6; } }; })();
 
 /* 7 ── the forge: what immortal hand or eye. Fire below, rings of flame, the hammer. */
 (function () { const g = G(), rings = [], ringM = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 1.6, .25), fog: false });
@@ -119,7 +129,14 @@ const others = [];                                    /* every figure met on the
   const lan = glow(0xffd0b0, .8, 1.4); lan.position.set(0, 1.2, 1.3); oc.add(lan);
   const petals = motes(320, 40, { color: 0xffb4a8, color2: 0xff7a8a, size: 5, drift: [.2, -.25, .05], jit: .6, gain: .8, seed: 83 }); g.add(petals);
   const lamps = motes(140, 120, { color: 0xffd9a0, size: 9, drift: [0, .25, 0], jit: .6, gain: 1.2, flat: .5, seed: 85 }); g.add(lamps);
-  SETS[8] = { g, rider, oc, update(E) { const s = E.st === 8 ? E.s : S0(8), ph = s / 22, kiss = E.R.choices[8] > 0, bind = E.R.choices[8] < 0;
+  /* the heart of a rose, opened round the way */
+  const pg = clayify(new THREE.SphereGeometry(3, 12, 9, -.62, 1.24, .95, 1.2).translate(3, 0, 0), .05, 1.2), rose = [], r8 = RIDE.rng(88), rs = S0(8) + SL(8) * .4;
+  for (let k = 0; k < 9; k++) { const ring = new THREE.Group(), n = 7, t = k / 8, Rr = lerp(7.5, 3.4, Math.sin(PI * t) * .85 + .15 * t), c = new THREE.Color().setHSL(.96 + .03 * t, .62, lerp(.3, .62, t)), pm = mat({ color: c, rough: .62, spec: .4, bump: 1.2, smear: .5, color2: 0xf6c9c0, side: THREE.DoubleSide });
+    for (let i = 0; i < n; i++) { const an = i / n * TAU + k * 2.399, p = new THREE.Mesh(pg, pm); p.position.set(Math.cos(an) * Rr, Math.sin(an) * Rr, (r8() - .5) * 1.5); p.rotation.z = an + PI; p.rotation.y = -.35 - .3 * r8(); p.scale.setScalar(.8 + .35 * Math.sin(PI * t)); p.castShadow = false; ring.add(p); }
+    seat(ring, rs + k * 7.5, 0, 1.1); g.add(ring); rose.push(ring); }
+  SETS[8] = { g, rider, oc, update(E) { rose.forEach((rg, k) => { const dd = rs + k * 7.5 - E.s, op = RIDE.sstep(70, 8, dd); rg.scale.setScalar(.55 + .45 * op); rg.rotateZ(E.dt * .05 * (k % 2 ? 1 : -1)); });
+      if (E.st === 8 && E.R.choices[8] > 0) { const kk = RIDE.sstep(S0(8) + SL(8) * .62, S0(9) - 20, E.s); skyU.uRays.value += kk * .9; skyU.uSun.value.y += kk * .22; skyU.uSun.value.normalize(); skyU.uGain.value += kk * .15; }
+ const s = E.st === 8 ? E.s : S0(8), ph = s / 22, kiss = E.R.choices[8] > 0, bind = E.R.choices[8] < 0;
       const lat = bind ? 1.7 : 3.1 * Math.cos(ph) + (kiss ? 1.2 * Math.sin(ph * .5) : 0), up = bind ? .0 : 1.3 * Math.sin(ph), ahead = bind ? .2 : 3.5 + 3 * Math.sin(ph * .7);
       seat(oc, RIDE.clamp(s + ahead, S0(8) + 1, S0(9) + 30), lat, up); if (E.st === 8) { E.attn = oc.position; E.attnW = .5; } const dy = Math.atan2(lat, -ahead + .001);
       setPose(rider, { hold: bind ? .9 : .3, turn: RIDE.clamp(-lat * .28, -1.2, 1.2), nod: .05, lift: bind ? 0 : -.25 * Math.max(0, Math.sin(E.t * 1.3)) }, E.t); rider.m.color.copy(tint(CARS[carKind].color, .5, .08)); } }; })();

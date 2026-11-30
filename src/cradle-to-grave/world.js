@@ -186,7 +186,7 @@ function buildCar(kind) { carKind = kind; while (carBody.children.length) carBod
   lantern = new THREE.Mesh(new THREE.SphereGeometry(.05, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffffff })); lantern.position.set(0, 1.17, 1.52); carBody.add(lantern); lanternG = glow(0xffffff, .55, .5); lantern.add(lanternG);
   lanternL = new THREE.PointLight(0xffffff, 1.2, 9, 2); lanternL.position.copy(lantern.position); carBody.add(lanternL);
   handM = clayM(tint(C.color, .0, -.06)); handM.sheen = .1; handM.specularIntensity = .35; const fist = blob(.07, 1.15, .85, .95, .008, 9, 18), knuck = blob(.024, 1, 1, 1, .003, 20, 8), thumb = blob(.03, 1, 1, 1.6, .004, 20, 10);
-  for (const s of [-1, 1]) { const h = new THREE.Group(); mesh(fist, handM, 0, .02, 0, h); for (let k = 0; k < 4; k++) mesh(knuck, handM, (k - 1.5) * .036, .058, .04, h); const th = mesh(thumb, handM, -s * .072, -.012, .03, h); th.rotation.y = s * .8;
+  for (const s of [-1, 1]) { const h = new THREE.Group(); mesh(fist, handM, 0, .02, 0, h); const th = mesh(thumb, handM, -s * .072, -.012, .03, h); th.rotation.y = s * .8;
     const ag = new THREE.Group(); ag.rotation.set(.22, s * .2, 0); h.add(ag); mesh(blob(.06, .8, .7, 2.6, .006, 8, 16), handM, 0, -.02, -.17, ag); h.position.set(s * .3, .86, .58); carBody.add(h); hands.push(h); } }
 function addToken(st, choice, given) { const phi = ST[st].phi[choice === 0 ? 0 : (choice < 0 ? 1 : 2)] || ST[st].phi[0], m = clayM(col(phi[0], phi[1], phi[2])); let g;
   if (given) g = blob(.045, 1, 1, 1, .006, 12, 14); else { const f = CURVE[(st + (choice > 0 ? 3 : 0)) % CURVE.length], pts = []; for (let k = 0; k <= 60; k++) { const p = f(k / 60); pts.push(new V3(p[0], p[1], p[2])); } g = clayify(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 90, .11, 8, false), .02, 3); g.scale(.062, .062, .062); }
@@ -198,3 +198,20 @@ const key = new THREE.DirectionalLight(0xffffff, 2); key.castShadow = true; key.
 scene.add(key, key.target); const fill = new THREE.HemisphereLight(0xffffff, 0x000000, .3); scene.add(fill);
 const pmrem = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), skyMat)); let envRT = null;
 function bakeEnv() { const g = skyU.uGain.value; skyU.uGain.value = g * 1.0; const rt0 = pmrem.fromScene(envScene, .02); scene.environment = rt0.texture; if (envRT) envRT.dispose(); envRT = rt0; skyU.uGain.value = g; }
+
+/* ── the threads that come at the end: a net of hyphae grown in from all sides, onto the carriage and across the eyes ── */
+const myc = (function () { const r = RIDE.rng(404), pos = [], aT = [], idx = [], tips = [], a = new V3(), b = new V3(), n1 = new V3(), n2 = new V3(), d = new V3(); let maxT = 0, nseg = 0;
+  const onCar = () => r() < .12 ? new V3((r() - .5) * .7, 1.36 + (r() - .5) * .5, .1 + r() * .7) : new V3((r() - .5) * 1.5, .3 + r() * .9, -1.2 + r() * 3);
+  for (let k = 0; k < 150; k++) { const an = r() * TAU, el = (r() - .3) * 1.5, R0 = 4.5 + r() * 5.5; tips.push({ p: new V3(Math.cos(an) * Math.cos(el) * R0, Math.sin(el) * R0 * .7 + .6, Math.sin(an) * Math.cos(el) * R0 + .4), t: r() * .3, life: 70 + (r() * 50 | 0), w: .005 + r() * .005 }); }
+  while (tips.length && nseg < 15000) { const h = tips.pop(); let target = onCar(), t = h.t; a.copy(h.p); d.copy(target).sub(a).normalize();
+    for (let i = 0; i < h.life && nseg < 15000; i++) { n1.copy(target).sub(a); const dist = n1.length(); n1.normalize(); d.lerp(n1, .13).add(n2.set(r() - .5, r() - .5, r() - .5).multiplyScalar(.5)).normalize(); b.copy(a).addScaledVector(d, .15);
+      n1.set(d.y, -d.x, .3).cross(d).normalize(); n2.copy(d).cross(n1); const base = pos.length / 3;
+      for (const [q, tt] of [[a, t], [b, t + .012]]) for (let c = 0; c < 3; c++) { const an = c / 3 * TAU; pos.push(q.x + (n1.x * Math.cos(an) + n2.x * Math.sin(an)) * h.w, q.y + (n1.y * Math.cos(an) + n2.y * Math.sin(an)) * h.w, q.z + (n1.z * Math.cos(an) + n2.z * Math.sin(an)) * h.w); aT.push(tt); }
+      for (let c = 0; c < 3; c++) { const c2 = (c + 1) % 3; idx.push(base + c, base + 3 + c, base + c2, base + c2, base + 3 + c, base + 3 + c2); }
+      a.copy(b); t += .012; nseg++; if (r() < .05 && tips.length < 500) tips.push({ p: a.clone(), t, life: (h.life - i) * .75 | 0, w: h.w * .82 }); if (dist < .22) target = onCar(); }
+    maxT = Math.max(maxT, t); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(aT.map(v => v / maxT), 1)); g.setIndex(idx);
+  const mm = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uGrow: { value: 0 }, uT: SU.uT }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    vertexShader: 'attribute float aT; varying float vT; varying float vZ; void main(){ vT=aT; vec4 mv=modelViewMatrix*vec4(position,1.); vZ=-mv.z; gl_Position=projectionMatrix*mv; }',
+    fragmentShader: 'uniform float uGrow,uT; varying float vT; varying float vZ; void main(){ if(vT>uGrow) discard; float tip=smoothstep(uGrow-.035,uGrow,vT); float pk=pow(.5+.5*sin(vT*90.-uT*2.6),24.); vec3 c=vec3(.3,.34,.38)*(.45+.55*smoothstep(0.,.3,uGrow-vT))+vec3(1.,.8,.4)*tip*1.6+vec3(1.,.74,.3)*pk*.9; c*=.5+.5*smoothstep(8.,.6,vZ); c*=smoothstep(.02,.3,vZ); gl_FragColor=vec4(c,1.); }' }));
+  mm.frustumCulled = false; mm.visible = false; mm.renderOrder = 7; car.add(mm); return mm; })();

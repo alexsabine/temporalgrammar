@@ -51,6 +51,7 @@ const AUDIO = (function () {
   function swell(g, t, peak, up, down) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(.0001, g.gain.value), t); g.gain.linearRampToValueAtTime(peak, t + up); g.gain.linearRampToValueAtTime(.0001, t + up + down); }
   function onBeat(n, t, per, st, R, E) { const S = SND[st]; stp = n;
     if (st === 2 || st === 3) { heart(t, .34, 2, per); if (n % 2 === 0) heart(t, .85, 1, per * 2); } else heart(t, st === 11 ? .9 : .6, st < 5 ? 1.6 : 1, per);
+    if (st === 8) { const off = (1 - RIDE.sstep(.15, .8, R.u)) * .46 * per; heart(t + off, .4, 1.3, per); }
     if (S.kick && !E.gentleSound) { kick(t, .8); if (n % 2) hat(t, .12, 5000); } if (S.hat) { hat(t + per / 2, .1); hat(t + per / 4, .05); hat(t + per * .75, .05); }
     if (S.tick) { hat(t, .1, 3000); hat(t + per / 2, .05, 4200); }
     if (S.pl && hash(n * 7 + st * 131) < S.pl) { const deg = S.mech ? S.sc[n % S.sc.length] : S.sc[Math.floor(hash(n * 13 + st * 7) * S.sc.length)]; pluck(t, mtof(S.root + deg), .11, Math.min(1.6, per * 2.2), S.mech ? 'square' : 'triangle'); }
@@ -73,6 +74,8 @@ const AUDIO = (function () {
     if (R.done) { padG.gain.setTargetAtTime(0, t, .5); choirG.gain.setTargetAtTime(0, t, .5); } }
   function onBeatBreath(n, t, R) { const u = R.u; if (u < .88 && n % Math.max(2, Math.round(6 - 4 * u)) === 0) { breathF.frequency.setTargetAtTime(n % 4 < 2 ? 700 : 1100, t, .05); swell(breathG, t, .04 + .07 * u, .5 - .25 * u, .9 - .4 * u); } }
   return { start(on) { if (!ac) { try { init(); } catch (e) { return; } } ac.resume(); started = true; lastBeat = -1; station(0); },
-    frame, station, cut, bell, tap() { if (ac) hat(ac.currentTime + .01, .12, 1800); }, stopAll() { if (!ac) return; const t = ac.currentTime; padG.gain.setTargetAtTime(0, t, .6); choirG.gain.setTargetAtTime(0, t, .6); windG.gain.setTargetAtTime(0, t, .2); rumbleG.gain.setTargetAtTime(0, t, .2); },
+    frame, station, cut, bell, threads() { if (!ac) return; const t = ac.currentTime; body.frequency.cancelScheduledValues(t); body.frequency.setTargetAtTime(5200, t, 1.5); for (let k = 0; k < 150; k++) { const tt = t + .3 + Math.pow(hash(k * 7 + 1), .7) * 9.4; hat(tt, .02 + .05 * hash(k * 3 + 2) * (tt - t) / 9, 1800 + 5000 * hash(k + 9)); }
+      [38, 45, 50, 54, 57, 62, 66, 69].forEach((m, i) => pluck(t + 1.2 + i * 1.05, mtof(m), .07, 4.5)); bell(0, .5, t + 10.2); bell(2, .35, t + 10.5); },
+    tap() { if (ac) hat(ac.currentTime + .01, .12, 1800); }, stopAll() { if (!ac) return; const t = ac.currentTime; padG.gain.setTargetAtTime(0, t, .6); choirG.gain.setTargetAtTime(0, t, .6); windG.gain.setTargetAtTime(0, t, .2); rumbleG.gain.setTargetAtTime(0, t, .2); },
     ctx: () => ac, debug: () => ({ lastBeat, lastSt, stp }) };
 })();
