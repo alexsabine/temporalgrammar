@@ -12,3 +12,18 @@ Each bet is a threshold. `test_model.js` prints PASS or FAIL beside each, and th
 8. **Length.** An untouched ride lasts between 7 and 11 minutes.
 9. **The track does not run through itself.** No two points of track more than 40 m apart along the rail come within 5 m of each other in space, the loop's own crossing excepted (there: at least 5 m).
 10. **Same every time.** Two untouched rides give identical cut times.
+
+## Second set, written before the surplus was changed
+
+The surplus is no longer "how far the rider went back". A station's path is now measured over three things: phase along the track, where the rider is looking, and sideways travel at a fork. dC² = dφ² + (0.5·dψ)² + (π·dx/L)², with ψ the gaze angle in radians, x metres sideways and L the station's length. The shortest path to the cut is straight through, π. S = C − π. Bet 4b above is retired with the control it tested; its last result stays in the earlier output files.
+
+11. **Looking while still.** If the gaze travels Ψ radians while the carriage stands at the summit, the surplus at that cut is 0.5·Ψ to within 5%.
+12. **Path minus shortest path.** For a rider whose gaze moves steadily at 0.6 rad/s all through Play, an independent sum of √(dφ² + (0.5·dψ)²) over samples logged outside the model, minus π, agrees with the model's S to within 1%.
+13. **Looking at speed adds less than looking when slow.** The same gaze travel (6 rad) adds less surplus in the Forge (fast) than in the Womb (slow), by a factor of at least 3.
+14. **A fork alone adds little.** Taking a fork with no looking gives a surplus under 0.05.
+
+### What the first run of the second set showed (test_output_v5.txt)
+
+- Bet 12's rider, looking about steadily, reached a surplus of 13.6, which would multiply that station's weight by about 76. The looking scale of 0.5 was too strong. It is lowered to 0.1, and bets 11 and 12 are re-stated with 0.1 in place of 0.5 before the re-run.
+- Bet 13 failed (ratio 0.9, needed 3). Phase moves so slowly, a half-turn per station, that looking dominates the path at any speed. The claim that looking counts for less at speed is false for this model and is not made on the page. The bet stays as written and stays failed.
+- Bet 4a failed (0.029). A route that was given, not chosen, moved the carriage sideways in one step at the fork. The decision is now taken where the rails part, so the sideways move is smooth.

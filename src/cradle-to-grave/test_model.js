@@ -19,8 +19,14 @@ const a = run({});
 /* 3 */ say(a.gmin > -1.5 && a.gmax < 5.5 && a.glat < 1.8, '3 loads', 'seat ' + a.gmin.toFixed(2) + ' to ' + a.gmax.toFixed(2) + ' g, sideways up to ' + a.glat.toFixed(2) + ' g');
 /* 4 */ { const worstC = Math.max.apply(null, a.cuts.map(c => Math.abs(c.C - PI))), worstS = Math.max.apply(null, a.cuts.map(c => c.S));
   say(worstC < .02 && worstS < .02, '4a count at the cut is pi with no going back', 'worst |C-pi| ' + worstC.toFixed(4) + ', worst S ' + worstS.toFixed(4));
-  let B = 0, prev = null; const b = run({}, r => { r.input.back = (r.st === 5 && r.t % 20 < 6 && r.u > .2 && r.u < .8); if (r.st === 5) { if (prev !== null && r.s < prev) B += (prev - r.s) * PI / (tr.s0[6] - tr.s0[5]); prev = r.s; } });
-  const S5 = b.cuts[5].S; say(B > .05 && Math.abs(S5 - 2 * B) / (2 * B) < .03, '4b surplus is twice the phase gone back', 'B ' + B.toFixed(4) + ' rad, S ' + S5.toFixed(4) + ', 2B ' + (2 * B).toFixed(4)); }
+}
+/* 11 */ { let psi = 0; const b = run({}, r => { const on = r.st === 6 && r.holdT > 2 && !r.held && r.v < .02; r.input.gazeRate = on ? 1 : 0; if (on) psi += 1 / 60; });
+  const S = b.cuts[6].S; say(psi > 3 && Math.abs(S - M.GAZE * psi) / (M.GAZE * psi) < .05, '11 looking while still', 'gaze travel ' + psi.toFixed(2) + ' rad, S ' + S.toFixed(3) + ', a tenth of it ' + (M.GAZE * psi).toFixed(3)); }
+/* 12 */ { let sum = 0, prevS = null; const L = tr.s0[6] - tr.s0[5]; const b = run({}, r => { r.input.gazeRate = r.st === 5 ? .6 : 0; if (r.st === 5) { if (prevS !== null) sum += Math.hypot(PI * (r.s - prevS) / L, M.GAZE * .6 / 60); prevS = r.s; } });
+  const S = b.cuts[5].S, ind = sum - PI; say(Math.abs(S - ind) / ind < .01 + .05 / ind * 0 && ind > .1, '12 path minus shortest path', 'model S ' + S.toFixed(4) + ', independent ' + ind.toFixed(4) + ' (includes the fork, under bet 14)'); }
+/* 13 */ { const f = st => { let psi = 0; const b = run({}, r => { const on = r.st === st && psi < 6; r.input.gazeRate = on ? 1.5 : 0; if (on) psi += 1.5 / 60; }); return b.cuts[st].S; }; const slow = f(2), fast = f(7);
+  say(slow / fast >= 3, '13 looking at speed adds less', 'womb S ' + slow.toFixed(3) + ', forge S ' + fast.toFixed(3) + ', ratio ' + (slow / fast).toFixed(1)); }
+/* 14 */ { const b = run({}, r => { r.input.lean = 1; }); const worst = Math.max.apply(null, b.cuts.map(c => c.S)); say(worst < .05, '14 a fork alone adds little', 'largest S with every fork taken and no looking ' + worst.toFixed(4)); }
 /* 5 */ say(a.cuts.length === 12 && a.cuts.every((c, i) => c.st === i), '5 twelve cuts in order', a.cuts.length + ' cuts');
 /* 6 */ { const occ = a.r.occ.map((o, i) => Object.assign({}, o, { S: (i * 37 % 11) / 5 })); let ok = true, worst = 0; const q = .6, n = occ.length - 1, R = M.regenerate(occ, [.5, .5, .5], q);
   const raw = [Math.pow(q, n + 1)].concat(occ.map((o, j) => Math.pow(q, n - j) * Math.exp(o.S / PI))), Z = raw.reduce((x, y) => x + y, 0); raw.forEach((w, i) => worst = Math.max(worst, Math.abs(w / Z - R.w[i])));

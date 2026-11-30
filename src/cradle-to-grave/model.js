@@ -6,7 +6,7 @@
 (function (root) {
 'use strict';
 const PI = Math.PI, TAU = 2 * PI, G = 9.81, DS = 0.5;
-const OMEGA = 1 / PI, CSTAR = PI, SIGMA = 1;      /* settings of the timing rule: threshold a half-turn, resolution one radian */
+const OMEGA = 1 / PI, CSTAR = PI, SIGMA = 1, GAZE = .1, FORKM = 2.3;      /* settings of the timing rule: threshold a half-turn, resolution one radian */
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -120,10 +120,10 @@ const maxHR = age => age < 0 ? 180 : 208 - .7 * age;       /* Tanaka, Monahan an
 function newRide(tr, o) {
   o = o || {}; const q = o.q !== undefined ? o.q : .6, m0 = o.m0 || [.81, .56, .53];
   const R = { tr, q, m0, t: 0, s: 0, v: 0, going: false, done: false, st: 0, u: 0, age: -1,
-    C: 0, sMax: 0, back: 0, occ: [], regen: regenerate([], m0, q), events: [],
+    C: 0, short: 0, Snow: 0, occ: [], regen: regenerate([], m0, q), events: [],
     hr: 0, beat: 0, beats: 0, arousal: 0, g: 1, glat: 0, holdT: 0, held: false, choice: 0, choices: new Int8Array(NST), given: new Uint8Array(NST), fork: 0,
-    input: { back: false, lean: 0 }, mass: o.mass || 1, drag: o.drag !== undefined ? o.drag : 1 };
-  const fr = { p: [0, 0, 0], t: [0, 0, 0], u: [0, 0, 0], r: [0, 0, 0] }; let vprev = 0, tyPrev = 0, kPrev = 0, pulseT = 0;
+    input: { gazeRate: 0, lean: 0 }, mass: o.mass || 1, drag: o.drag !== undefined ? o.drag : 1 };
+  const fr = { p: [0, 0, 0], t: [0, 0, 0], u: [0, 0, 0], r: [0, 0, 0] }; let forkPrev = 0, pulseT = 0;
   R.go = () => { R.going = true; };
   R.choicePoint = st => ST[st].choice ? lerp(tr.s0[st], tr.s0[st + 1], st === 6 ? .36 : st === 7 ? .30 : st === 9 ? .86 : .62) : -1;
   R.step = function (dt) {
@@ -131,9 +131,7 @@ function newRide(tr, o) {
     const i = Math.min(tr.N - 1, Math.floor(R.s / DS)), m = tr.meta[i]; frame(tr, R.s, fr);
     const ag = -G * fr.t[1]; let a;
     const servo = (vt, up, dn) => clamp(3 * (vt - R.v), -(dn || 5), up || 3);
-    const mayBack = (m.mode === 'drive' || m.mode === 'pulse' || m.mode === 'fade') && R.input.back && R.s > tr.s0[R.st] + 1.5 && !R.quiet;
-    if (mayBack) a = servo(-1.6, 2, 5);
-    else if (m.mode === 'free') a = ag - .0011 * R.drag * R.v * Math.abs(R.v) - .012 * G * Math.sign(R.v);
+    if (m.mode === 'free') a = ag - .0011 * R.drag * R.v * Math.abs(R.v) - .012 * G * Math.sign(R.v);
     else if (m.mode === 'pulse') { pulseT += dt; const u = (R.s - tr.s0[3]) / (tr.s0[4] - tr.s0[3]), per = lerp(8, 3.4, u), ph = (pulseT % per) / per; R.squeeze = Math.pow(Math.max(0, Math.sin(PI * ph)), 2); a = servo(.25 + m.v * R.squeeze * lerp(.7, 1.5, u), 2.5, 4); }
     else if (m.mode === 'hold') { if (!R.held) { R.holdT += dt; a = servo(R.holdT < 1.5 ? m.v : 0, 2, 3); if (R.holdT > 10) R.held = true; } else a = servo(m.v, 1.2, 3); }
     else if (m.mode === 'fade') { const u = (R.s - tr.s0[11]) / (tr.s0[12] - tr.s0[11]); a = servo(lerp(m.v, .35, sstep(.1, .95, u)), 2, 3); }
@@ -144,20 +142,23 @@ function newRide(tr, o) {
     const f1 = frame(tr, R.s - .5), f2 = frame(tr, R.s + .5), kx = f2.t[0] - f1.t[0], ky = f2.t[1] - f1.t[1], kz = f2.t[2] - f1.t[2]; frame(tr, R.s, fr);
     const an = [kx * R.v * R.v, ky * R.v * R.v + G, kz * R.v * R.v];
     R.g = (an[0] * fr.u[0] + an[1] * fr.u[1] + an[2] * fr.u[2]) / G; R.glat = (an[0] * fr.r[0] + an[1] * fr.r[1] + an[2] * fr.r[2]) / G; R.along = a / G;
-    /* the count. Phase runs a half-turn per station; every step counts, forward or back. */
-    const L = tr.s0[R.st + 1] - tr.s0[R.st], dth = PI * ds / L; R.C += Math.abs(dth) / SIGMA; if (ds < 0) R.back += -dth;
+    /* the count: the length of the path taken, in a space of three things. Phase runs a half-turn per station; looking about and
+       moving sideways at a fork are the other two. The shortest way to the cut is straight through, a half-turn. */
+    const L = tr.s0[R.st + 1] - tr.s0[R.st], dth = PI * ds / L, dpsi = (R.input.gazeRate || 0) * dt, dlat = PI * Math.abs(R.fork - forkPrev) * FORKM / L; forkPrev = R.fork;
+    R.C += Math.hypot(dth, GAZE * dpsi, dlat) / SIGMA; R.short += dth; R.Snow = Math.max(0, R.C - R.short);
     R.u = clamp((R.s - tr.s0[R.st]) / L, 0, 1); R.age = lerp(ST[R.st].age[0], ST[R.st].age[1], R.u);
     /* the fork: a lean before the point is a choice; with no lean, the route is given */
     const cp = R.choicePoint(R.st);
-    if (cp > 0) { if (R.s < cp) { if (R.input.lean) R.choice = R.input.lean; R.fork = sstep(cp - 26, cp - 4, R.s) * R.choice; }
+    if (cp > 0) { const part = cp - 26;                              /* where the rails part */
+      if (R.s < part) { if (R.input.lean) R.choice = R.input.lean; }
       else if (!R.choices[R.st]) { if (!R.choice) { R.choice = (R.occ.length % 2) ? 1 : -1; R.given[R.st] = 1; } R.choices[R.st] = R.choice; R.events.push({ type: 'choice', st: R.st, choice: R.choice, given: !!R.given[R.st] }); }
-      if (R.s >= cp) R.fork = (1 - sstep(cp + 8, cp + 40, R.s)) * R.choices[R.st]; } else R.fork = 0;
+      R.fork = sstep(part, cp - 4, R.s) * (1 - sstep(cp + 8, cp + 40, R.s)) * R.choices[R.st]; } else R.fork = 0;
     /* the cut: first arrival at the far side of the station */
     if (R.s >= tr.s0[R.st + 1]) { const S = Math.max(0, R.C - CSTAR), c = R.choices[R.st], spec = ST[R.st];
       const phi = spec.phi[c === 0 ? 0 : (c < 0 ? 1 : 2)] || spec.phi[0];
       R.occ.push({ st: R.st, S, C: R.C, phi, choice: c, given: !!R.given[R.st], t: R.t }); R.regen = regenerate(R.occ, m0, q);
       R.events.push({ type: 'cut', st: R.st, S, C: R.C, w: R.regen.w, m: R.regen.m });
-      R.C = 0; R.back = 0; R.choice = 0; R.u = 0; R.st++; if (R.st >= NST) { R.st = NST - 1; R.done = true; R.v = 0; R.events.push({ type: 'end' }); } }
+      R.C = 0; R.short = 0; R.Snow = 0; R.choice = 0; R.u = 0; R.st++; if (R.st >= NST) { R.st = NST - 1; R.done = true; R.v = 0; R.events.push({ type: 'end' }); } }
     heart(dt);
   };
   function heart(dt) {
@@ -172,6 +173,6 @@ function newRide(tr, o) {
   R.quiet = !!o.quiet;
   return R;
 }
-const API = { ST, NST, OMEGA, CSTAR, SIGMA, G, buildTrack, frame, newRide, regenerate, restHR, maxHR, rng, clamp, lerp, sstep };
+const API = { ST, NST, OMEGA, CSTAR, SIGMA, GAZE, G, buildTrack, frame, newRide, regenerate, restHR, maxHR, rng, clamp, lerp, sstep };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.RIDE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -256,7 +256,7 @@ void main(){ vec4 c0=texture2D(tPrep,vUv); float cs=abs(c0.a)*uMaxPx; vec3 acc=c
     if(s.a>c0.a) ss=clamp(ss,0.,cs*2.);
     float m=smoothstep(r-.5,r+.5,ss); acc+=mix(acc/tot,s.rgb,m); tot+=1.; r+=uStep/r; }
   gl_FragColor=vec4(acc/tot,1.); }`, {tPrep:{value:null}, uRes:U.uRes, uMaxPx:{value:20}, uStep:{value:1.3}});
-const finMat=pm(`uniform sampler2D tDof; uniform vec2 uRes; uniform vec3 uFilm; uniform float uExpo,uFlash; varying vec2 vUv;
+const finMat=pm(`uniform sampler2D tDof; uniform vec2 uRes; uniform vec3 uFilm; uniform float uExpo,uFlash,uSat; varying vec2 vUv;
 float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
 void main(){ vec2 uv=vUv+uFilm.xy/uRes; vec2 d=uv-.5; float r2=dot(d,d);
@@ -266,12 +266,13 @@ void main(){ vec2 uv=vUv+uFilm.xy/uRes; vec2 d=uv-.5; float r2=dot(d,d);
   c=mix(c,glow,.07)+max(glow-.9,0.)*.12;
   c*=uExpo*(1.-r2*.95);
   c+=vec3(1.,.72,.42)*uFlash*(.25+r2*2.);
+  c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,uSat);
   c=aces(c*vec3(1.03,1.,.97));
   c=pow(c,vec3(1./2.2));
   c=mix(c, c*c*(3.-2.*c), .22);
   float g=h(gl_FragCoord.xy+uFilm.z*91.7)-.5; float l=dot(c,vec3(.3,.6,.1));
   c+=g*.038*(1.-.6*l);
-  gl_FragColor=vec4(c,1.); }`, {tDof:{value:null}, uRes:U.uRes, uFilm:{value:new THREE.Vector3()}, uExpo:{value:1}, uFlash:{value:0}});
+  gl_FragColor=vec4(c,1.); }`, {tDof:{value:null}, uRes:U.uRes, uFilm:{value:new THREE.Vector3()}, uExpo:{value:1}, uFlash:{value:0}, uSat:{value:1}});
 
 let rt=null, budget=TEST&&TEST.budget ? TEST.budget : 2.1e6, msaa=4;
 function build(){

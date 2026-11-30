@@ -105,8 +105,12 @@ const others = [];                                    /* every figure met on the
   const steel = new THREE.MeshPhysicalMaterial({ color: 0x2a2a30, metalness: .9, roughness: .34 }), an = P(S0(7) + 120, 26, 0); an.y = yMin[7] - 14;
   mesh(rbox(16, 9, 9, .6, .05, .6), steel, an.x, an.y + 4.5, an.z, g); mesh(rbox(24, 4, 10, .6, .05, .6), steel, an.x, an.y + 11, an.z, g);
   const ham = new THREE.Group(); mesh(rbox(7, 7, 11, .5, .05, .6), steel, 0, 0, 0, ham); mesh(new THREE.CylinderGeometry(.7, .7, 26, 12).rotateZ(PI / 2), mat({ mode: 'WOOD' }), 13, 0, 0, ham); ham.position.set(an.x, an.y + 24, an.z); g.add(ham);
+  /* the eyes of adolescence: a crowd of them, each turned on you */
+  const eyes = [], eyeW = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.35, 1.15), fog: false }), eyeP = new THREE.MeshBasicMaterial({ color: 0x050302, fog: false }), eyeG = new THREE.SphereGeometry(1, 20, 14), re = RIDE.rng(77);
+  for (let k = 0; k < 54; k++) { const e = new THREE.Group(), w = new THREE.Mesh(eyeG, eyeW), p = new THREE.Mesh(eyeG, eyeP), sz = .7 + re() * 1.5; w.scale.set(1, .62, .5); p.scale.setScalar(.36); p.position.z = .36; e.add(w, p); e.scale.setScalar(sz); const s = S0(7) + SL(7) * (.24 + .46 * re()), side = re() < .5 ? -1 : 1; P(s, side * (7 + re() * 16), 2 + re() * 16 - 6, e.position); g.add(e); eyes.push(e); }
   const glowA = glow(0xff5a14, 30, 1.2); glowA.position.set(an.x, an.y + 14, an.z); g.add(glowA);
-  SETS[7] = { g, update(E) { const ph = (E.t * .9) % 1, y = ph < .15 ? ph / .15 : 1 - (ph - .15) / .85; ham.position.y = an.y + 17 + 12 * (1 - y * y) ; glowA.material.uniforms.uGain.value = .5 + 2.5 * Math.max(0, 1 - ph * 5);
+  SETS[7] = { g, update(E) { const open = E.st === 7 ? RIDE.sstep(.22, .3, E.u) * (1 - RIDE.sstep(.6, .68, E.u)) : 0; eyes.forEach((e, k) => { e.visible = open > .01; if (!e.visible) return; e.lookAt(SU.uCam.value); const bl = Math.sin(E.t * .8 + k * 2.1) > .97 ? .08 : 1; e.children[0].scale.y = .62 * open * bl; e.children[1].scale.setScalar(.36 * Math.min(1, open * bl * 1.2)); });
+      const ph = (E.t * .9) % 1, y = ph < .15 ? ph / .15 : 1 - (ph - .15) / .85; ham.position.y = an.y + 17 + 12 * (1 - y * y) ; glowA.material.uniforms.uGain.value = .5 + 2.5 * Math.max(0, 1 - ph * 5);
       ringM.color.setRGB(5 + 3 * E.beat, 1.3 + E.beat, .2); rings.forEach((t, k) => t.scale.setScalar(1 + .06 * Math.sin(E.t * 5 + k))); } }; })();
 
 /* 8 ── the other: one who rides beside you, made the way you are. */

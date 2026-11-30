@@ -4,20 +4,20 @@ const CUES = [
   /* source */    [[.06, 'Nothing yet.'], [.3, 'One point, with no size. You can only ever come halfway.'], [.62, 'Where, and when, have you always been?']],
   /* womb */      [[.04, 'There is a Void, outside of Existence, which if enterd into\nEnglobes itself & becomes a Womb', 'William Blake, Jerusalem'], [.24, 'Two hearts. Hers, and a faster one. The faster one is yours.'], [.5, 'Light comes through the wall. Sound comes through, low and soft.'], [.74, 'You push out. Something pushes back. Nobody begins alone.']],
   /* birth */     [[.08, 'It squeezes, and lets go. It squeezes again.'], [.5, 'A doorway has no thickness. It is where before turns into after.'], [.86, 'Breathe in.']],
-  /* held */      [[.03, 'I have no name\nI am but two days old', 'William Blake, Infant Joy'], [.2, 'The fall is caught.'], [.36, 'At first there is no edge to it. She is a mirror. Look about, and she looks with you.'], [.6, 'Behind her, the one who held her. And behind her, another.'], [.8, 'It goes dark. Then she is there. It goes further.']],
+  /* held */      [[.03, 'I have no name\nI am but two days old', 'William Blake, Infant Joy'], [.1, 'New eyes see a hand’s length, and little colour. A face is two eyes and a mouth.'], [.24, 'The fall is caught.'], [.38, 'At first there is no edge to it. She is a mirror. Look about, and she looks with you.'], [.6, 'Behind her, the one who held her. And behind her, another.'], [.8, 'It goes dark. Then she is there. It goes further.']],
   /* play */      [[.04, 'The rails are not there until you arrive.'], [.3, 'Did you make it, or did you find it?'], [.72, 'We will never ask. Made, and found. Both.'], [.9, 'In that space is all of play.']],
   /* compasses */ [[.04, 'May God us keep\nFrom Single vision & Newtons sleep', 'William Blake'], [.22, 'Straight lines. Square corners. One right answer.'], [.55, 'Watch the wall go by.'], [.9, 'Stop. Nothing is moving now. Look again.']],
-  /* forge */     [[.0, 'Tyger Tyger, burning bright,\nIn the forests of the night', 'William Blake'], [.34, 'Without Contraries is no progression.', 'William Blake'], [.68, 'Energy is Eternal Delight.', 'William Blake'], [.93, 'Breathe out.']],
+  /* forge */     [[.0, 'Tyger Tyger, burning bright,\nIn the forests of the night', 'William Blake'], [.3, 'Everyone is watching you.'], [.46, 'Without Contraries is no progression.', 'William Blake'], [.62, 'Nobody is watching. Each of them thinks the eyes are on them.'], [.8, 'Energy is Eternal Delight.', 'William Blake'], [.93, 'Breathe out.']],
   /* other */     [[.04, 'Someone rides beside you. Made the way you are, in another colour.'], [.34, 'He who binds to himself a joy\nDoes the winged life destroy', 'William Blake'], [.74, 'But he who kisses the joy as it flies\nLives in eternity’s sun rise', 'William Blake']],
   /* weight */    [[.04, 'The one who was held, holds.'], [.3, 'Add your weight when it is needed. Take it away when it is not.'], [.62, 'Good enough. Not perfect.'], [.84, 'There it is, the whole way you came. It was never in a line.']],
-  /* evening */   [[.04, 'In seed time learn, in harvest teach, in winter enjoy.', 'William Blake'], [.2, 'A ring for each place behind you. The wide ones are coming back to you.'], [.5, 'What you went back for is what returns.'], [.8, 'We carry our history at our surface.']],
+  /* evening */   [[.04, 'In seed time learn, in harvest teach, in winter enjoy.', 'William Blake'], [.2, 'A ring for each place behind you. The wide ones are coming back to you.'], [.5, 'What you turned to look at is what returns.'], [.8, 'We carry our history at our surface.']],
   /* death */     [[.04, 'Everyone you met is here. Like you, and different.'], [.34, 'Only what ends can be kept.'], [.6, 'The heart slows.'], [.82, 'The centre never moved.']]
 ];
 const AFTER = { 4: { '-1': 'You reached, and it was there.', '1': 'You rested, and were held.' }, 5: { '-1': 'Made, and found. Both.', '1': 'Found, and made. Both.' }, 6: { '-1': 'You took the measure of it.', '1': 'You left it unmeasured.' }, 7: { '-1': 'Fire.', '1': 'And the Lamb was made by the same hand.' }, 8: { '-1': 'You held on to it.', '1': 'You let it fly.' }, 9: { '-1': 'You kept your weight on.', '1': 'You took your weight away. Look how it goes.' } };
 let R = null, phase = 'start', paused = false, gentle = matchMedia('(prefers-reduced-motion: reduce)').matches, soundOn = true, T = 0, frameNo = 0, lastSt = -1, flash = 0, blank = 0, endT = 0, m0next = null, lap = 0;
 const look = { y: 0, p: 0, ty: 0, tp: 0, drag: false }, keys = {}, E = { t: 0, dt: 0, st: 0, u: 0, s: 0, pos: new V3(), look, beat: 0, beatM: 0, R: null, spark: 0 };
 const fr = { p: [0, 0, 0], t: [0, 0, 0], u: [0, 0, 0], r: [0, 0, 0] }, bx = new V3(), by = new V3(), bz = new V3(), cm = new THREE.Matrix4(), wUp = new V3(0, 1, 0), tmpC = new THREE.Color(), camW = new V3(), av = new V3();
-let subT = 0, subKey = '', titleT = 0, cueI = -1, taps = [], tapOn = false, focusNow = 12, apNow = .3;
+let ownPsi = 0, satNow = 1, blurPx = .016, subT = 0, subKey = '', titleT = 0, cueI = -1, taps = [], tapOn = false, focusNow = 12, apNow = .3;
 function say(text, cite, hold) { $('sub').innerHTML = ''; $('sub').appendChild(document.createTextNode(text)); if (cite) { const c = document.createElement('cite'); c.textContent = cite; $('sub').appendChild(c); } $('sub').dataset.on = '1'; subT = hold || Math.max(4.5, text.length * .075); }
 function newRide() { R = RIDE.newRide(TR, { q: CARS[carKind].q, m0: m0next || [.81, .56, .53] }); E.R = R; lastSt = -1; cueI = -1; SETS.forEach(s => { if (s.free !== undefined) s.free = 0; }); while (tokens.length) carBody.remove(tokens.pop()); }
 function setPhase(p) { phase = p; document.body.dataset.phase = p; $('start').hidden = p !== 'start'; $('queue').hidden = p !== 'queue'; $('end').hidden = p !== 'end'; }
@@ -30,11 +30,11 @@ function applyPal(a, b, k) { const L = (x, y) => lerp(x, y, k);
   return { expo: L(a.expo, b.expo), focus: L(a.focus, b.focus), ap: L(a.ap, b.ap), fov: L(a.fov, b.fov) }; }
 function onEvent(e) {
   if (e.type === 'choice') { addToken(e.st, e.choice, e.given); AUDIO && AUDIO.bell(e.choice > 0 ? 1 : 0, .5); say(e.given ? 'The way was given.' : AFTER[e.st][String(e.choice)], null, 4.5); $('choice').hidden = true; }
-  if (e.type === 'cut') { if (!ST[e.st].choice) addToken(e.st, 0, true); blank = .14; flash = e.st === 3 ? 1.6 : (e.st === 1 ? .0 : .25); AUDIO && AUDIO.cut(e.st, e.S); }
+  if (e.type === 'cut') { if (!ST[e.st].choice) addToken(e.st, 0, true); { const tk = tokens.find(x => x.userData.st === e.st); if (tk) tk.userData.S = e.S; } blank = .14; flash = e.st === 3 ? 1.6 : (e.st === 1 ? .0 : .25); AUDIO && AUDIO.cut(e.st, e.S); }
   if (e.type === 'end') { endT = .001; } }
 function advance(dt) {
   T += dt; E.t = T; E.dt = dt; SU.uT.value = T;
-  if (R && phase === 'ride' && !paused) { R.input.back = !!(keys.back || keys.ArrowDown || keys.s); R.input.lean = keys.lean || 0; let left = Math.min(dt, .1) * (gentle ? .72 : 1); while (left > 1e-6) { const h = Math.min(left, 1 / 120); R.step(h); left -= h; } for (const e of R.events.splice(0)) onEvent(e); }
+  if (R && phase === 'ride' && !paused) { R.input.gazeRate = ownPsi / Math.max(dt, 1e-3); ownPsi = 0; R.input.lean = keys.lean || 0; let left = Math.min(dt, .1) * (gentle ? .72 : 1); while (left > 1e-6) { const h = Math.min(left, 1 / 120); R.step(h); left -= h; } for (const e of R.events.splice(0)) onEvent(e); }
   else if (R) { R.t += 0; }
   const st = R.st, u = R.u; E.st = st; E.u = u; E.s = R.s;
   /* where the carriage is, and which way is up for the rider */
@@ -64,26 +64,28 @@ function advance(dt) {
   const age = R.age, hs = age < 0 ? .34 : age < 20 ? lerp(.4, 1, RIDE.sstep(0, 18, age)) : lerp(1, .93, RIDE.sstep(60, 86, age)); hands.forEach((h, i) => { h.scale.setScalar(hs); h.position.y = .86 + .04 * hs + (st === 7 && !gentle ? .0 : 0); h.rotation.z = (i ? 1 : -1) * .0; });
   if (handM) { const cc = CARS[carKind].color, old = RIDE.sstep(55, 86, age), h = {}; tmpC.setRGB(cc[0] * .62, cc[1] * .62, cc[2] * .62).getHSL(h); handM.color.setHSL(h.h, Math.min(1, h.s * 1.15) * (1 - .55 * old), h.l + .05 * old); }
   const m = R.regen.m, lit = st >= 2 ? 1 : E.spark, dying = st === 11 ? 1 - RIDE.sstep(.5, .98, u) : 1; lantern.material.color.setRGB(m[0] * 1.8 * lit * dying + .02, m[1] * 1.8 * lit * dying + .02, m[2] * 1.8 * lit * dying + .02); lanternG.material.uniforms.uCol.value.setRGB(m[0], m[1], m[2]); lanternG.material.uniforms.uGain.value = (.45 + .25 * E.beat) * lit * dying; lanternL.color.setRGB(m[0], m[1], m[2]); lanternL.intensity = (1.3 + .5 * E.beat) * lit * dying;
-  tokens.forEach((t, i) => { const a2 = RIDE.clamp((T - t.userData.born) / .8, 0, 1), e = 1 - Math.pow(1 - a2, 3); t.scale.setScalar(e * (1 + .25 * Math.sin(a2 * PI))); t.rotation.y = (1 - e) * 4 + i; t.position.x = .5 - i * .1; });
+  tokens.forEach((t, i) => { const a2 = RIDE.clamp((T - t.userData.born) / .8, 0, 1), e = 1 - Math.pow(1 - a2, 3); t.scale.setScalar(e * (1 + .25 * Math.sin(a2 * PI)) * (1 + .45 * Math.min(2.5, t.userData.S || 0))); t.rotation.y = (1 - e) * 4 + i; t.position.x = .5 - i * .1; });
   /* words */
   if (phase === 'ride' && !paused) { const cues = CUES[st]; let j = -1; for (let i = 0; i < cues.length; i++) if (u >= cues[i][0]) j = i; if (j > cueI) { cueI = j; say(cues[j][1], cues[j][2]); }
-    const cp = forkAt[st]; const near = cp > 0 && R.s > cp - 75 && R.s < cp && !R.choices[st]; if (near && $('choice').hidden) { $('cl').textContent = ST[st].choice[0]; $('cr').textContent = ST[st].choice[1]; $('choice').hidden = false; keys.lean = 0; } if (!near && !$('choice').hidden) $('choice').hidden = true;
+    const cp = forkAt[st]; const near = cp > 0 && R.s > cp - 96 && R.s < cp - 26 && !R.choices[st]; if (near && $('choice').hidden) { $('cl').textContent = ST[st].choice[0]; $('cr').textContent = ST[st].choice[1]; $('choice').hidden = false; keys.lean = 0; } if (!near && !$('choice').hidden) $('choice').hidden = true;
     $('cl').setAttribute('aria-pressed', String(R.choice < 0)); $('cr').setAttribute('aria-pressed', String(R.choice > 0));
     const wantTap = st === 6 && R.holdT > 2 && !R.held; if (wantTap !== tapOn) { tapOn = wantTap; $('tap').hidden = !tapOn; if (tapOn) { taps = []; $('tapo').textContent = ''; say('Find your own pulse. It is not the one you can hear.', null, 9); } } }
   if (subT > 0) { subT -= dt; if (subT <= 0) $('sub').dataset.on = '0'; } if (titleT > 0) { titleT -= dt; if (titleT <= 0) $('title').dataset.on = '0'; }
   /* lens */
   const wide = ASPECT < 1 ? 1.28 : 1, fov = (look0.fov + (gentle ? 0 : RIDE.clamp(Math.abs(R.v) / 31, 0, 1) * 12)) * wide; camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
-  focusNow = look0.focus; apNow = look0.ap; blank = Math.max(0, blank - dt); flash = Math.max(0, flash - dt * (st === 4 ? .7 : 2.5));
+  focusNow = look0.focus; apNow = look0.ap; satNow = 1; blurPx = .016;
+  if (st === 4) { const nb = 1 - RIDE.sstep(.05, .5, u); focusNow = lerp(look0.focus, .3, nb); apNow = lerp(look0.ap, 3, nb); blurPx = lerp(.016, .05, nb); satNow = 1 - .85 * (1 - RIDE.sstep(.05, .4, u)); }   /* new eyes */ blank = Math.max(0, blank - dt); flash = Math.max(0, flash - dt * (st === 4 ? .7 : 2.5));
   let ex = look0.expo; if (st === 11) ex *= 1 - RIDE.sstep(.72, 1, u); if (endT > 0) { endT += dt; ex = 0; if (endT > 5 && phase === 'ride') finish(); } if (st === 1) ex *= RIDE.sstep(0, .1, u) * .0 + 1; E.expo = blank > 0 ? ex * .0 : ex * (1 - .97 * (E.dim || 0));
   AUDIO && AUDIO.frame(R, E, { paused: paused || phase !== 'ride', gentle, on: soundOn });
   if (frameNo % 4 === 0 && phase === 'ride') hud();
 }
 function hud() { $('hr').textContent = R.hr > 0 ? Math.round(R.hr) : '·'; const a = R.age; $('age').textContent = R.st < 2 ? '·' : a < 0 ? Math.round((a + .75) / .75 * 40) + ' wk' : a < 2 ? Math.round(a * 12) + ' mo' : String(Math.floor(a));
   $('dot').style.transform = 'scale(' + (.6 + .55 * E.beat).toFixed(2) + ')'; $('dot').style.opacity = (R.hr > 0 ? .5 + .5 * E.beat : .15).toFixed(2);
-  const c = $('arc').getContext('2d'), f = RIDE.clamp(R.C / RIDE.CSTAR, 0, 1.6); c.clearRect(0, 0, 88, 88); c.lineWidth = 7; c.strokeStyle = 'rgba(241,223,174,.25)'; c.beginPath(); c.arc(44, 44, 34, PI, TAU); c.stroke(); c.strokeStyle = '#e0ae35'; c.beginPath(); c.arc(44, 44, 34, PI, PI + PI * Math.min(1, f)); c.stroke(); if (f > 1) { c.strokeStyle = '#2aa79b'; c.beginPath(); c.arc(44, 44, 34, 0, PI * (f - 1) / .6 * .5); c.stroke(); } }
+  const c = $('arc').getContext('2d'), f = RIDE.clamp(R.short / RIDE.CSTAR, 0, 1), sv = RIDE.clamp(R.Snow / RIDE.CSTAR, 0, 1); c.clearRect(0, 0, 88, 88); c.lineWidth = 6; c.strokeStyle = 'rgba(241,223,174,.25)'; c.beginPath(); c.arc(44, 48, 36, PI, TAU); c.stroke(); c.strokeStyle = '#e0ae35'; c.beginPath(); c.arc(44, 48, 36, PI, PI + PI * f); c.stroke();
+  c.strokeStyle = 'rgba(42,167,155,.25)'; c.beginPath(); c.arc(44, 48, 24, PI, TAU); c.stroke(); if (sv > 0) { c.strokeStyle = '#2aa79b'; c.beginPath(); c.arc(44, 48, 24, PI, PI + PI * sv); c.stroke(); } }
 function finish() { setPhase('end'); const w = R.regen.w, rows = R.occ.map((o, j) => ({ o, w: w[j + 1] })).sort((x, y) => y.w - x.w); m0next = R.regen.m.slice(); lap++;
-  $('endline').textContent = 'What you carry into the next one, by weight. Recency × what you went back for.';
-  $('endt').innerHTML = '<tr><th>Station</th><th>Went back (surplus S)</th><th>Weight</th></tr>' + rows.slice(0, 12).map(r => '<tr><td><i style="background:rgb(' + r.o.phi.map(v => Math.round(v * 255)).join(',') + ')"></i>' + ST[r.o.st].title + (r.o.choice ? ' · ' + ST[r.o.st].choice[r.o.choice < 0 ? 0 : 1] + (r.o.given ? ' (given)' : '') : '') + '</td><td>' + r.o.S.toFixed(2) + '</td><td>' + (r.w * 100).toFixed(1) + '%</td></tr>').join('') + '<tr><td>What you began with</td><td>·</td><td>' + (w[0] * 100).toFixed(1) + '%</td></tr>';
+  $('endline').textContent = 'What you carry into the next one, by weight. Recency × how much you looked about.';
+  $('endt').innerHTML = '<tr><th>Station</th><th>Path over the shortest (S)</th><th>Weight</th></tr>' + rows.slice(0, 12).map(r => '<tr><td><i style="background:rgb(' + r.o.phi.map(v => Math.round(v * 255)).join(',') + ')"></i>' + ST[r.o.st].title + (r.o.choice ? ' · ' + ST[r.o.st].choice[r.o.choice < 0 ? 0 : 1] + (r.o.given ? ' (given)' : '') : '') + '</td><td>' + r.o.S.toFixed(2) + '</td><td>' + (r.w * 100).toFixed(1) + '%</td></tr>').join('') + '<tr><td>What you began with</td><td>·</td><td>' + (w[0] * 100).toFixed(1) + '%</td></tr>';
   $('endnote').textContent = 'Measured from this ride. q = ' + R.q + ' is a setting, chosen with the carriage. The ride took ' + Math.floor(R.t / 60) + ' minutes ' + Math.round(R.t % 60) + ' seconds and your heart beat ' + R.beats + ' times.'; AUDIO && AUDIO.stopAll(); }
 /* ── one frame of picture ── */
 function draw() { frameNo++; shared.uSeed.value.set(1, 2, 3);
@@ -92,9 +94,9 @@ function draw() { frameNo++; shared.uSeed.value.set(1, 2, 3);
   tri.material = aoMat; renderer.setRenderTarget(rt.ao); renderer.render(postScene, postCam);
   prepMat.uniforms.tColor.value = rt.scene.texture; prepMat.uniforms.tAO.value = rt.ao.texture; prepMat.uniforms.uFocus.value = focusNow; prepMat.uniforms.uAperture.value = apNow;
   tri.material = prepMat; renderer.setRenderTarget(rt.prep); renderer.render(postScene, postCam);
-  dofMat.uniforms.tPrep.value = rt.prep.texture; dofMat.uniforms.uMaxPx.value = U.uRes.value.y * .016; dofMat.uniforms.uStep.value = Math.max(1.1, U.uRes.value.y / 820);
+  dofMat.uniforms.tPrep.value = rt.prep.texture; dofMat.uniforms.uMaxPx.value = U.uRes.value.y * blurPx; dofMat.uniforms.uStep.value = Math.max(1.1, U.uRes.value.y / 820);
   tri.material = dofMat; renderer.setRenderTarget(rt.dof); renderer.render(postScene, postCam);
-  finMat.uniforms.tDof.value = rt.dof.texture; finMat.uniforms.uFilm.value.set((rnd(frameNo, 50) - .5) * .5, (rnd(frameNo, 51) - .5) * .5, rnd(frameNo, 52) * 100); finMat.uniforms.uExpo.value = E.expo; finMat.uniforms.uFlash.value = flash;
+  finMat.uniforms.tDof.value = rt.dof.texture; finMat.uniforms.uFilm.value.set((rnd(frameNo, 50) - .5) * .5, (rnd(frameNo, 51) - .5) * .5, rnd(frameNo, 52) * 100); finMat.uniforms.uExpo.value = E.expo; finMat.uniforms.uFlash.value = flash; finMat.uniforms.uSat.value = satNow;
   tri.material = finMat; renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
 /* ── controls ── */
 const press = (id, fn) => $(id).addEventListener('click', fn);
@@ -108,18 +110,16 @@ press('sound', () => { soundOn = !soundOn; $('sound').setAttribute('aria-pressed
 press('gentle', () => { gentle = !gentle; $('gentle').setAttribute('aria-pressed', String(gentle)); }); $('gentle').setAttribute('aria-pressed', String(gentle));
 for (const id of ['aboutb', 'aboutb2', 'aboutb3']) press(id, () => { $('about').hidden = false; if (phase === 'ride' && !paused) $('pause').click(); }); press('close', () => $('about').hidden = true); $('about').addEventListener('click', e => { if (e.target === $('about')) $('about').hidden = true; });
 press('cl', () => { keys.lean = -1; }); press('cr', () => { keys.lean = 1; });
-{ const b = $('back'), on = v => e => { e.preventDefault(); keys.back = v; b.setAttribute('aria-pressed', String(v)); }; b.addEventListener('pointerdown', on(true)); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, on(false)); }
 press('tapb', () => { const n = performance.now(); taps.push(n); if (taps.length > 8) taps.shift(); if (taps.length >= 4) { const span = (taps[taps.length - 1] - taps[0]) / (taps.length - 1); $('tapo').textContent = 'Yours: ' + Math.round(60000 / span) + ' a minute. The ride’s: ' + Math.round(R.hr) + '.'; } AUDIO && AUDIO.tap(); });
-addEventListener('keydown', e => { if (e.key === 'Escape') $('about').hidden = true; if (phase !== 'ride' || (e.target.closest && e.target.closest('button,a,input'))) { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowDown') return; }
-  if (e.key === 'ArrowLeft' || e.key === 'a') keys.lean = -1; if (e.key === 'ArrowRight' || e.key === 'd') keys.lean = 1; if (e.key === 'ArrowDown' || e.key === 's') { keys.ArrowDown = true; e.preventDefault(); } if (e.code === 'Space') { e.preventDefault(); $('pause').click(); } });
-addEventListener('keyup', e => { if (e.key === 'ArrowDown' || e.key === 's') keys.ArrowDown = false; });
+addEventListener('keydown', e => { if (e.key === 'Escape') $('about').hidden = true; if (phase !== 'ride' || (e.target.closest && e.target.closest('button,a,input'))) { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; }
+  if (e.key === 'ArrowLeft' || e.key === 'a') keys.lean = -1; if (e.key === 'ArrowRight' || e.key === 'd') keys.lean = 1; if (e.code === 'Space') { e.preventDefault(); $('pause').click(); } });
 { let px = 0, py = 0; canvas.addEventListener('pointerdown', e => { look.drag = true; px = e.clientX; py = e.clientY; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
-  canvas.addEventListener('pointermove', e => { if (!look.drag) return; look.ty = RIDE.clamp(look.ty - (e.clientX - px) * .005, -2.4, 2.4); look.tp = RIDE.clamp(look.tp - (e.clientY - py) * .004, -.9, .7); px = e.clientX; py = e.clientY; });
+  canvas.addEventListener('pointermove', e => { if (!look.drag) return; look.ty = RIDE.clamp(look.ty - (e.clientX - px) * .005, -2.4, 2.4); look.tp = RIDE.clamp(look.tp - (e.clientY - py) * .004, -.9, .7); ownPsi += Math.hypot((e.clientX - px) * .005, (e.clientY - py) * .004); px = e.clientX; py = e.clientY; });
   for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, () => { look.drag = false; canvas.style.cursor = 'grab'; }); }
 addEventListener('resize', () => build()); if (/[?&]q=low/.test(location.search)) budget = 3.5e5;
 /* ── begin ── */
 buildCar('cradle'); newRide(); build(); advance(0);
-window.PIECE = { name: 'cradle-to-grave', ride: () => R, run(secs, dt) { dt = dt || 1 / 30; paused = false; for (let t = 0; t < secs && phase === 'ride'; t += dt) advance(dt); return this.state(); }, lean(v) { keys.lean = v; }, back(b) { keys.back = b; }, audio: () => AUDIO && AUDIO.debug(), state: () => ({ phase, st: R.st, u: R.u, s: R.s, v: R.v, hr: R.hr, age: R.age, C: R.C, t: R.t, occ: R.occ.length }),
+window.PIECE = { name: 'cradle-to-grave', ride: () => R, run(secs, dt) { dt = dt || 1 / 30; paused = false; for (let t = 0; t < secs && phase === 'ride'; t += dt) advance(dt); return this.state(); }, lean(v) { keys.lean = v; }, gaze(rad) { ownPsi += rad; }, audio: () => AUDIO && AUDIO.debug(), state: () => ({ phase, st: R.st, u: R.u, s: R.s, v: R.v, hr: R.hr, age: R.age, C: R.C, t: R.t, occ: R.occ.length }),
   seek(st, u, opts) { opts = opts || {}; $('start').hidden = true; if (phase !== 'ride') { setPhase('ride'); } newRide(); R.go(); let n = 0; while ((R.st < st || (R.st === st && R.u < u)) && !R.done && n++ < 4e5) { if (opts.lean) R.input.lean = opts.lean; R.step(1 / 60); for (const e of R.events.splice(0)) onEvent(e); } paused = true; if (opts.look) { look.ty = look.y = opts.look[0]; look.tp = look.p = opts.look[1]; look.drag = true; } else { look.drag = false; look.ty = look.y = look.tp = look.p = 0; } blank = 0; flash = 0; for (let i = 0; i < 40; i++) advance(1 / 10); subT = 0; $('sub').dataset.on = '0'; camera.fov = PAL[R.st].fov * (ASPECT < 1 ? 1.28 : 1); camera.updateProjectionMatrix(); blank = 0; flash = 0; E.expo = Math.max(E.expo, 0); draw(); renderer.getContext().finish(); return this.state(); } };
 if (TEST) { draw(); return; }
 let last = performance.now(), slow = 0;
