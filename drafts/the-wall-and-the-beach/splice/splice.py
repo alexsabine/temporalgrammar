@@ -51,7 +51,7 @@ for q,I in enumerate(INS):
     for c0,c1 in cues: env[xf+int((c0-.25)*SR):xf+int((c1+.5)*SR)]=1
     k=int(.35*SR); cs=np.concatenate([[0.],np.cumsum(env,dtype=np.float64)]); env=((cs[np.minimum(len(env),np.arange(len(env))+k//2)]-cs[np.maximum(0,np.arange(len(env))-k//2)])/k).astype(np.float32); sp=np.concatenate([a for a in clips]); vr=rms(sp[np.abs(sp)>.01])
     under=min(lvl*.6,.22*target); g=1+(under/lvl-1)*env; bedm=bed*g[:,None]
-    vg=np.sqrt(max(1e-9,target**2-under**2))/ (rms(np.concatenate([a[int(.1*SR):] for a in clips]))+1e-9); mix=bedm+(v*vg)[:,None]
+    vg=np.sqrt(max(1e-9,target**2-under**2))/ (rms(np.concatenate([a[int(.1*SR):] for a in clips]))+1e-9); mix=bedm+(v*vg*.86)[:,None]
     fi=np.sin(np.linspace(0,np.pi/2,xf))[:,None]; fo=np.cos(np.linspace(0,np.pi/2,xf))[:,None]
     a0=OR[pos:ci].copy(); a0[-xf:]=a0[-xf:]*fo+mix[:xf]*fi                 # the film fades into the held music over the last moment before the cut
     parts+=[a0,mix[xf:xf+n]]; pos=ci; I['D']=float(D); I['cues']=cues; I['tail']=mix[xf+n:]
@@ -97,7 +97,7 @@ def overlay(I,t):
         tx(d,538,522,'Blake, The Book of Thel, 1789: Thel’s Motto  ·  '+LOC,17,(60,52,40),a)
         g=ramp(t,c[1][0]+.2,c[1][0]+1.0)*out; g2=ramp(t,c[1][0]+1.5,c[1][0]+2.3)*out; tab(d,40,250,'the eagle has the wall: all of it, from above',24,g); tab(d,40,300,'the mole has the sand: one step of it, from inside',24,g2,WARM)
     if I['id']=='B':
-        a=ramp(t,.25,1.1)*out; d.rectangle([0,60*Q,W*Q,640*Q],fill=PAPER+(A_(.95*a),)); hi_a[0]=ramp(t,c[0][0]+4.6,c[0][0]+5.6); plate(lay,370,320,600,a,1); d=ImageDraw.Draw(lay)
+        a=ramp(t,.25,1.1)*out; d.rectangle([0,60*Q,W*Q,640*Q],fill=(250,249,244)+(A_(.98*a),)); hi_a[0]=ramp(t,c[0][0]+4.6,c[0][0]+5.6); plate(lay,370,320,600,a,1); d=ImageDraw.Draw(lay)
         tx(d,72,506,'Blake, The Book of Thel, 1789: Thel’s Motto  ·  '+LOC,17,SOFT,a)
         g0=ramp(t,c[0][0]+5.2,c[0][0]+6.0)*out; g1=ramp(t,c[0][0]+7.2,c[0][0]+8.0)*out; g2=ramp(t,c[1][0]+3.4,c[1][0]+4.2)*out
         ln(d,[(850,170),(850,420)],(150,156,164),g0,7); ln(d,[(838,170),(862,170)],(150,156,164),g0,7); tx(d,850,436,'a silver rod',24,SOFT,g0,'ma'); tx(d,850,468,'for ruling?',22,WARM,ramp(t,c[1][0]+.4,c[1][0]+1.2)*out,'ma')
@@ -114,23 +114,23 @@ def overlay(I,t):
     return lay.resize((W,H),Image.LANCZOS)
 seg=[]; t_prev=0.
 for I in INS:
-    base=grab(I['cut']-1/FPS-.002,f"base{I['id']}.png"); D=I['D']; n=int(round(D*FPS)); fd=WK+f"/ins{I['id']}"; os.makedirs(fd,exist_ok=True); [os.remove(fd+'/'+x) for x in os.listdir(fd)]; c=I['cues']
+    base=grab(I['cut']-(.3 if I['strip_before'] else 1/FPS+.002),f"base{I['id']}.png")        # where a subtitle is on screen, take the frame from before it starts to change; D=I['D']; n=int(round(D*FPS)); fd=WK+f"/ins{I['id']}"; os.makedirs(fd,exist_ok=True); [os.remove(fd+'/'+x) for x in os.listdir(fd)]; c=I['cues']
     bare=base.copy()
     if I['strip_before']: bare=strip(base,' ')                               # the old line is wiped from the strip once the new passage begins
     for k in range(n):
-        t=k/FPS; im=bare.copy() if (t>=.5 or not I['strip_before']) else base.copy(); im=im.convert('RGBA'); im.alpha_composite(overlay(I,t)); im=im.convert('RGB')
+        t=k/FPS; im=bare.copy() if (t>=.12 or not I['strip_before']) else base.copy(); im=im.convert('RGBA'); im.alpha_composite(overlay(I,t)); im=im.convert('RGB')
         cur=None
         for (c0,c1),s in zip(c,I['lines']):
             if t>=c0-.1: cur=s
         if cur and (I['strip_before'] or t<c[-1][1]+.5): im=strip(im,cur)
-        elif I['strip_before'] and t>=.5: im=strip(im,' ')
+        elif I['strip_before'] and t>=.12: im=strip(im,' ')
         im.save(f'{fd}/{k:05d}.png')
     log('frames for',I['id'],n)
     seg.append((t_prev,I['cut'],fd,n)); t_prev=I['cut']
 # ---------- join ----------
 if os.environ.get('SPLICE_PREVIEW'): json.dump(REPORT,open(WK+'/report.json','w'),ensure_ascii=False,indent=1); sys.exit(0)
 # each piece is encoded on its own with the same settings, then the pieces are laid end to end without encoding again
-ENC=['-r',str(FPS),'-c:v','libx264','-crf','18','-preset','medium','-profile:v','high','-level','3.1','-pix_fmt','yuv420p','-x264-params','keyint=48:min-keyint=48:scenecut=0','-an']
+ENC=['-r',str(FPS),'-c:v','libx264','-crf','22','-preset','slow','-profile:v','high','-level','3.1','-pix_fmt','yuv420p','-x264-params','keyint=48:min-keyint=48:scenecut=0','-an']
 def enc(args,name):
     r=subprocess.run(['ffmpeg','-v','error','-y']+args+ENC+[WK+'/'+name],capture_output=True)
     if r.returncode: print(r.stderr.decode()[-1200:]); sys.exit(1)
