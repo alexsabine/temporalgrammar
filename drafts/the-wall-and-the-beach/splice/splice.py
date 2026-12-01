@@ -51,7 +51,7 @@ for q,I in enumerate(INS):
     for c0,c1 in cues: env[xf+int((c0-.25)*SR):xf+int((c1+.5)*SR)]=1
     k=int(.35*SR); cs=np.concatenate([[0.],np.cumsum(env,dtype=np.float64)]); env=((cs[np.minimum(len(env),np.arange(len(env))+k//2)]-cs[np.maximum(0,np.arange(len(env))-k//2)])/k).astype(np.float32); sp=np.concatenate([a for a in clips]); vr=rms(sp[np.abs(sp)>.01])
     under=min(lvl*.6,.22*target); g=1+(under/lvl-1)*env; bedm=bed*g[:,None]
-    vg=np.sqrt(max(1e-9,target**2-under**2))/ (rms(np.concatenate([a[int(.1*SR):] for a in clips]))+1e-9); mix=bedm+(v*vg*.86)[:,None]
+    vg=np.sqrt(max(1e-9,target**2-under**2))/ (rms(np.concatenate([a[int(.1*SR):] for a in clips]))+1e-9); mix=bedm+(v*vg*.74)[:,None]
     fi=np.sin(np.linspace(0,np.pi/2,xf))[:,None]; fo=np.cos(np.linspace(0,np.pi/2,xf))[:,None]
     a0=OR[pos:ci].copy(); a0[-xf:]=a0[-xf:]*fo+mix[:xf]*fi                 # the film fades into the held music over the last moment before the cut
     parts+=[a0,mix[xf:xf+n]]; pos=ci; I['D']=float(D); I['cues']=cues; I['tail']=mix[xf+n:]
@@ -82,22 +82,22 @@ def tx(d,x,y,s,size,col=INK,a=1.,anchor='la',f=IT):
 def ln(d,pts,col,a=1.,w=3):
     if a>.02: d.line([(x*Q,y*Q) for x,y in pts],fill=col+(A_(a),),width=int(w*Q),joint='curve')
 MOTTO=Image.open(S+'/thel_motto.jpg').convert('RGB')
-def plate(lay,cx,cy,wid,a,hi=None):
+def plate(lay,cx,cy,wid,a,hi=None,top=None):
     """Thel's Motto, laid on as a card with a soft shadow; hi = which pair of lines is ruled under in gold (0 the first two, 1 the last two)."""
     if a<=.02: return
     k=wid*Q/MOTTO.width; w,h=int(MOTTO.width*k),int(MOTTO.height*k); x0,y0=int(cx*Q-w/2),int(cy*Q-h/2); sh=Image.new('RGBA',lay.size,(0,0,0,0)); ImageDraw.Draw(sh).rectangle([x0+8*Q,y0+10*Q,x0+w+8*Q,y0+h+10*Q],fill=(20,14,8,int(110*a))); lay.alpha_composite(sh.filter(ImageFilter.GaussianBlur(5*Q)))
-    card=MOTTO.resize((w,h),Image.LANCZOS).convert('RGBA'); card.putalpha(A_(a)); lay.alpha_composite(card,(x0,y0)); d=ImageDraw.Draw(lay); d.rectangle([x0,y0,x0+w,y0+h],outline=(90,80,62,A_(a)),width=Q)
+    card=MOTTO.resize((w,h),Image.LANCZOS).convert('RGBA'); card.putalpha(A_(a)); lay.alpha_composite(card,(x0,y0)); d=ImageDraw.Draw(top if top is not None else lay); d.rectangle([x0,y0,x0+w,y0+h],outline=(90,80,62,A_(a)),width=Q)
     if hi is not None:
         for r in (0,1): yy=y0+h*(.575,.668,.772,.872)[2*hi+r]; d.line([(x0+w*.06,yy),(x0+w*(.95,.73,.86,.70)[2*hi+r],yy)],fill=GOLD+(A_(.9*a*hi_a[0]),),width=2*Q)
 hi_a=[1.]
 def overlay(I,t):
-    D=I['D']; c=I['cues']; out=1-ramp(t,D-.75,D-.1); lay=Image.new('RGBA',(W*Q,H*Q),(0,0,0,0)); d=ImageDraw.Draw(lay)
+    D=I['D']; c=I['cues']; out=1-ramp(t,D-.75,D-.1); lay=Image.new('RGBA',(W*Q,H*Q),(0,0,0,0)); top=Image.new('RGBA',(W*Q,H*Q),(0,0,0,0)); d=ImageDraw.Draw(top)
     if I['id']=='A':
-        a=ramp(t,.25,1.1)*out; hi_a[0]=ramp(t,c[0][0]+3.0,c[0][0]+4.0); plate(lay,846,330,620,a,0); d=ImageDraw.Draw(lay)
+        a=ramp(t,.25,1.1)*out; hi_a[0]=ramp(t,c[0][0]+3.0,c[0][0]+4.0); plate(lay,846,330,620,a,0,top)
         tx(d,538,522,'Blake, The Book of Thel, 1789: Thel’s Motto  ·  '+LOC,17,(60,52,40),a)
         g=ramp(t,c[1][0]+.2,c[1][0]+1.0)*out; g2=ramp(t,c[1][0]+1.5,c[1][0]+2.3)*out; tab(d,40,250,'the eagle has the wall: all of it, from above',24,g); tab(d,40,300,'the mole has the sand: one step of it, from inside',24,g2,WARM)
     if I['id']=='B':
-        a=ramp(t,.25,1.1)*out; d.rectangle([0,60*Q,W*Q,640*Q],fill=(250,249,244)+(A_(.98*a),)); hi_a[0]=ramp(t,c[0][0]+4.6,c[0][0]+5.6); plate(lay,370,320,600,a,1); d=ImageDraw.Draw(lay)
+        a=ramp(t,.25,1.1)*out; ImageDraw.Draw(lay).rectangle([0,60*Q,W*Q,640*Q],fill=(250,249,244)+(A_(.98*a),)); hi_a[0]=ramp(t,c[0][0]+4.6,c[0][0]+5.6); plate(lay,370,320,600,a,1,top)
         tx(d,72,506,'Blake, The Book of Thel, 1789: Thel’s Motto  ·  '+LOC,17,SOFT,a)
         g0=ramp(t,c[0][0]+5.2,c[0][0]+6.0)*out; g1=ramp(t,c[0][0]+7.2,c[0][0]+8.0)*out; g2=ramp(t,c[1][0]+3.4,c[1][0]+4.2)*out
         ln(d,[(850,170),(850,420)],(150,156,164),g0,7); ln(d,[(838,170),(862,170)],(150,156,164),g0,7); tx(d,850,436,'a silver rod',24,SOFT,g0,'ma'); tx(d,850,468,'for ruling?',22,WARM,ramp(t,c[1][0]+.4,c[1][0]+1.2)*out,'ma')
@@ -111,27 +111,26 @@ def overlay(I,t):
         mx,my=930,470; ln(d,[(mx-30,my+6),(mx-14,my-10),(mx,my-15),(mx+14,my-10),(mx+30,my+6)],(92,64,40),g1,7); tab(d,mx+48,my-22,'the mole cannot see the field',24,g1,WARM)
         if g2>.02: ln(d,[(ex,ey+26+k*14) for k in range(0,int(1+25*g2))][:2] if False else [(ex,ey+30),(ex,ey+30+(my-ey-66)*g2)],GOLD,g2,3.5)
         tab(d,ex+22,(ey+my)/2-14,'each has to ask the other',26,g2,VIR)
-    return lay.resize((W,H),Image.LANCZOS)
+    lay.alpha_composite(top); return lay.resize((W,H),Image.LANCZOS)
 seg=[]; t_prev=0.
 for I in INS:
-    # where a subtitle is on screen, the frame is taken from before it starts to change
-    base=grab(I['cut']-(.3 if I['strip_before'] else 1/FPS+.002),f"base{I['id']}.png"); D=I['D']; n=int(round(D*FPS)); fd=WK+f"/ins{I['id']}"; os.makedirs(fd,exist_ok=True); [os.remove(fd+'/'+x) for x in os.listdir(fd)]; c=I['cues']
+    base=grab(I['cut']-1/FPS-.002,f"base{I['id']}.png"); D=I['D']; n=int(round(D*FPS)); fd=WK+f"/ins{I['id']}"; os.makedirs(fd,exist_ok=True); [os.remove(fd+'/'+x) for x in os.listdir(fd)]; c=I['cues']
     bare=base.copy()
     if I['strip_before']: bare=strip(base,' ')                               # the old line is wiped from the strip once the new passage begins
     for k in range(n):
-        t=k/FPS; im=bare.copy() if (t>=.12 or not I['strip_before']) else base.copy(); im=im.convert('RGBA'); im.alpha_composite(overlay(I,t)); im=im.convert('RGB')
+        t=k/FPS; im=bare.copy(); im=im.convert('RGBA'); im.alpha_composite(overlay(I,t)); im=im.convert('RGB')
         cur=None
         for (c0,c1),s in zip(c,I['lines']):
             if t>=c0-.1: cur=s
         if cur and (I['strip_before'] or t<c[-1][1]+.5): im=strip(im,cur)
-        elif I['strip_before'] and t>=.12: im=strip(im,' ')
+        elif I['strip_before']: im=strip(im,' ')
         im.save(f'{fd}/{k:05d}.png')
     log('frames for',I['id'],n)
     seg.append((t_prev,I['cut'],fd,n)); t_prev=I['cut']
 # ---------- join ----------
 if os.environ.get('SPLICE_PREVIEW'): json.dump(REPORT,open(WK+'/report.json','w'),ensure_ascii=False,indent=1); sys.exit(0)
 # each piece is encoded on its own with the same settings, then the pieces are laid end to end without encoding again
-ENC=['-r',str(FPS),'-c:v','libx264','-crf','22','-preset','slow','-profile:v','high','-level','3.1','-pix_fmt','yuv420p','-x264-params','keyint=48:min-keyint=48:scenecut=0','-an']
+ENC=['-r',str(FPS),'-c:v','libx264','-crf','23','-preset','slow','-profile:v','high','-level','3.1','-pix_fmt','yuv420p','-an']
 def enc(args,name):
     r=subprocess.run(['ffmpeg','-v','error','-y']+args+ENC+[WK+'/'+name],capture_output=True)
     if r.returncode: print(r.stderr.decode()[-1200:]); sys.exit(1)
