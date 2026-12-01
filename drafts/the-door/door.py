@@ -2,7 +2,7 @@
 import numpy as np, json, os, sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from multiprocessing import Pool
-S=os.path.dirname(os.path.abspath(__file__)); FD='/tmp/claude-0/-home-user/1edd5cc0-6987-5771-b57b-68d2ef3dbc39/scratchpad/clips/package/files/'
+S=os.path.dirname(os.path.abspath(__file__)); FD=os.environ.get('FILM_FONTS','/tmp/claude-0/-home-user/7139805f-d010-54dd-8f06-ab18066e0d22/scratchpad/films/fonts/package/files/')
 IT=lambda s: ImageFont.truetype(FD+'im-fell-english-latin-400-italic.woff',int(s)); RG=lambda s: ImageFont.truetype(FD+'im-fell-english-latin-400-normal.woff',int(s))
 W,H,FPS,Q=1280,720,24,2
 INK=(20,32,42); PAPER=(255,253,248); GOLD=(232,180,60); DGOLD=(176,128,20); VIR=(13,122,112); WARM=(220,92,50); BLUE=(60,104,204); HAIR=(217,207,174); NIGHT=(22,34,58); DIM=(120,124,120)
@@ -64,12 +64,12 @@ def sc_open(t):
 _r=np.random.default_rng(12); MJ_L2=list(np.clip(np.cumsum(.5*.07+np.sqrt(.07)*_r.normal(0,1,60)),-.4,2.4));
 for _i in range(len(MJ_L2)):
     if MJ_L2[_i]>=2.0: MJ_L2=MJ_L2[:_i+1]; break
-B_='/home/user/care/blake-images/'; LOC='Library of Congress, Lessing J. Rosenwald Collection'
+B_=S+'/img/'; LOC='Library of Congress, Lessing J. Rosenwald Collection'
 def _ld(n,box=None,maxh=1100):
     a=Image.open(B_+n).convert('RGB'); a=a.crop(box) if box else a
     if a.height>maxh: a=a.resize((int(a.width*maxh/a.height),maxh),Image.LANCZOS)
     return a
-GW=_ld('gates_i_want.jpg',(300,320,940,1200)); TT=_ld('thel_title.jpg'); TFA=_ld('thel_final.jpg',(200,972,1560,1076)); TFB=_ld('thel_final.jpg',(200,1664,1560,1824)); TMO=_ld('thel_motto.jpg',(400,600,2080,1460)); LD=_ld('los_door.jpg')
+GW=_ld('gates_i_want.jpg'); GH=_ld('gates_help.jpg'); LD=_ld('los_door.jpg')      # the plates are kept beside this file, already cropped
 def plate(im,img,cx,cy,hgt=None,wid=None,a=1.,maxk=1.0):
     """Lay a scan on the paper, centred at (cx, cy), with a hairline frame and a soft shadow. Size in screen units; never above the scan's own size."""
     if a<=.02: return
@@ -78,17 +78,48 @@ def plate(im,img,cx,cy,hgt=None,wid=None,a=1.,maxk=1.0):
     out=Image.composite(Image.new('RGB',base.size,(60,50,36)),base,sh); out.paste(img.resize((w,h),Image.LANCZOS),(6*Q,6*Q)); ImageDraw.Draw(out).rectangle([6*Q-1,6*Q-1,w+6*Q,h+6*Q],outline=(90,80,62),width=Q)
     im.paste(Image.blend(base,out,min(1.,a)),(x0-6*Q,y0-6*Q))
 def sc_want(t):
-    c=C('d2'); im=canvas(); a=ramp(t,c[0]-1.2,c[0]); u=ramp(t,c[0]-1,CE('d2',2)+2); plate(im,GW,430,292,hgt=lerp(410,468,u),a=a); d=D(im)
-    q=ramp(t,c[1]+3.0,c[1]+4.0); tx(d,900,170,'“I want! I want!”',50,INK,q); tx(d,900,240,'Blake’s own caption, engraved beneath',26,DIM,q)
-    g3=ramp(t,c[2]+.4,c[2]+1.4); rc(d,770,330,1030,404,GOLD,.92*g3); tx(d,900,348,'what it brings',32,INK,g3)
-    note(d,'Blake, For Children: The Gates of Paradise, plate 9, 1793  ·  '+LOC,a); return im
-def sc_thel(t):
-    c=C('d3'); im=canvas(); a=ramp(t,c[0]-1.2,c[0]); s0=a*(1-ramp(t,c[1]-.9,c[1]-.1)); s1=ramp(t,c[1]-.5,c[1]+.3)*(1-ramp(t,c[3]-.9,c[3]-.1)); s2=ramp(t,c[3]-.5,c[3]+.3)
-    plate(im,TT,640,290,hgt=470,a=s0); gA=s1; gB=s1*ramp(t,c[2]-.3,c[2]+.5); plate(im,TFA,640,150,wid=1040,a=gA,maxk=1.6); plate(im,TFB,640,372,wid=1040,a=gB,maxk=1.6); plate(im,TMO,640,262,wid=780,a=s2); d=D(im)
-    tx(d,640,204,'“Till to her own grave plot she came, & there she sat down.',24,INK,gA); tx(d,640,236,'And heard this voice of sorrow breathed from the hollow pit”',24,INK,gA)
-    tx(d,640,448,'“The Virgin started from her seat, & with a shriek.',24,INK,gB); tx(d,640,480,'Fled back unhinderd till she came into the vales of Har”',24,INK,gB)
-    g=ramp(t,c[4]+.6,c[4]+1.6); tx(d,W/2,492,'somebody has to go and ask',38,VIR,g*s2)
-    note(d,'Blake, The Book of Thel, 1789'+(': title page' if s0>.5 else (': the last plate' if s1>.5 else ': Thel’s Motto'))+'  ·  '+LOC,a); return im
+    c=C('d2'); im=canvas(); a=ramp(t,c[0]-1.2,c[0]); u=ramp(t,c[0]-1,CE('d2',2)+2); sl=ramp(t,c[4]-1.0,c[4]+.2)          # at "what came next" the first plate moves over and the second joins it
+    plate(im,GW,lerp(430,236,sl),292,hgt=lerp(lerp(410,468,u),440,sl),a=a); plate(im,GH,566,292,hgt=440,a=ramp(t,c[4]-.3,c[4]+.9)); d=D(im)
+    X=lerp(900,1010,sl); q=ramp(t,c[1]+3.0,c[1]+4.0)*(1-ramp(t,c[4]-1.2,c[4]-.4)); tx(d,900,170,'“I want! I want!”',50,INK,q); tx(d,900,240,'Blake’s own caption, engraved beneath',26,DIM,q)
+    g3=ramp(t,c[2]+.4,c[2]+1.4)*(1-ramp(t,c[4]-1.2,c[4]-.4)); rc(d,770,330,1030,404,GOLD,.92*g3); tx(d,900,348,'what it brings',32,INK,g3)
+    g4=ramp(t,c[3]+.3,c[3]+1.1)*(1-ramp(t,c[4]-1.2,c[4]-.4))                                                       # one more rung, and one more
+    if g4>0:
+        n=int(1+7*ramp(t,c[3]+.6,CE('d2',3)+.6))
+        for k in range(n): y=520-k*14; ln(d,[(790,y),(830,y)],DGOLD,g4,3)
+        ln(d,[(790,526),(790,520-n*14+8)],INK,g4,2.5); ln(d,[(830,526),(830,520-n*14+8)],INK,g4,2.5); tx(d,850,440,'one more, and one more',28,DGOLD,g4,'la')
+    h1=ramp(t,c[4]+2.6,c[4]+3.6)*(1-ramp(t,c[6]-1.0,c[6]-.3)); tx(d,1010,86,'“Help! Help!”',46,INK,h1); tx(d,1010,146,'the next plate',24,DIM,h1)
+    h2=ramp(t,c[5]+2.2,c[5]+3.2)*(1-ramp(t,c[6]-1.0,c[6]-.3))
+    for k,s in enumerate(('“On the shadows of the Moon','Climbing thro Nights highest noon','In Times Ocean falling drownd”')): tx(d,1010,226+k*40,s,27,INK,h2)
+    tx(d,1010,356,'his lines for these two plates,',22,DGOLD,h2); tx(d,1010,384,'added about 1818',22,DGOLD,h2)
+    h3=ramp(t,c[6]+1.6,c[6]+2.6)
+    for k,s in enumerate(('“If the many become the same','as the few, when possess’d,','More! More! is the cry','of a mistaken soul,','less than All','cannot satisfy Man.”')): tx(d,1010,70+k*40,s,28,INK,h3)
+    tx(d,1010,322,'There is No Natural Religion, about 1788',21,DGOLD,h3)
+    h4=ramp(t,c[7]+.5,c[7]+1.5); rc(d,860,392,1160,462,GOLD,.92*h4); tx(d,1010,408,'more of the same',32,INK,h4)
+    note(d,'Blake, The Gates of Paradise, plate 9'+(' and plate 10' if sl>.5 else '')+', 1793  ·  '+LOC,a); return im
+def sc_rungs(t):
+    """The ladder now. A picture, not a measurement: rungs are added at a steady rate, and how far the moon is has no scale."""
+    c=C('d3'); im=canvas(); d=D(im); a=ramp(t,c[0]-1.2,c[0]); fx,fy=250.,520.; mx,my=1010.,96.; L=np.hypot(mx-fx,my-fy); ux,uy=(mx-fx)/L,(my-fy)/L; px,py=-uy,ux
+    f=.16+.52*ramp(t,c[0]-1,CE('d3',4)+1); top=f*L; n=int(top/15)
+    pg(d,[(0,560),(W,560),(W,548),(640,528),(0,548)],HAIR,.55*a)                                                           # the ground
+    for s in (-1,1): ln(d,[(fx+px*13*s,fy+py*13*s),(fx+ux*top+px*13*s,fy+uy*top+py*13*s)],INK,a,3)
+    for k in range(1,n+1):
+        x,y=fx+ux*15*k,fy+uy*15*k; new=k>n-3; ln(d,[(x-px*13,y-py*13),(x+px*13,y+py*13)],DGOLD if new else INK,a,3.4 if new else 2.4)
+    dot(d,mx+34,my-6,54,GOLD,.95*a); dot(d,mx+58,my-22,50,PAPER,a)                                                          # a crescent
+    person(d,fx-34,fy+4,58,INK,a,lean=.2,arm=1.0)
+    g1=ramp(t,c[1]+2.6,c[1]+3.4)
+    for k,s in enumerate(('more chips','more power','more of what people have written')): gg=g1*ramp(t,c[1]+5.2+k*1.5,c[1]+6.0+k*1.5); tx(d,fx+ux*top*(.34+.2*k)+46,fy+uy*top*(.34+.2*k)-6,s,27,DGOLD,gg,'la')
+    g2=ramp(t,c[3]+.5,c[3]+1.5)
+    if g2>0: bx,by=fx+ux*(top+18)-px*44,fy+uy*(top+18)-py*44; ln(d,[(bx-ux*120,by-uy*120),(bx,by)],VIR,g2,3.5); pg(d,[(bx+ux*16,by+uy*16),(bx-ux*4+px*9,by-uy*4+py*9),(bx-ux*4-px*9,by-uy*4-py*9)],VIR,g2); tx(d,bx-ux*128-10,by-uy*128-6,'what comes next',28,VIR,g2,'ra')
+    g3=ramp(t,c[4]+2.2,c[4]+3.2)
+    if g3>0:
+        for k in range(int(top/L*60)+2,58,2): ln(d,[(fx+ux*L*k/60,fy+uy*L*k/60),(fx+ux*L*(k+1)/60,fy+uy*L*(k+1)/60)],DIM,g3,2.5)
+        tx(d,fx+ux*L*.86+34,fy+uy*L*.86+8,'does it reach?',34,VIR,g3,'la')
+    g4=ramp(t,c[5]+.6,c[5]+1.6)
+    if g4>0:
+        ex,ey=470,150; ln(d,[(ex-46,ey+6),(ex-18,ey-12),(ex,ey+2),(ex+18,ey-12),(ex+46,ey+6)],INK,g4,3.5); tx(d,ex,ey+18,'the eagle',24,DIM,g4)
+        ox,oy=830,548; pg(d,[(ox-44,oy+8),(ox-22,oy-14),(ox,oy-22),(ox+22,oy-14),(ox+44,oy+8)],(120,92,60),g4); tx(d,ox,oy-62,'the mole',24,DIM,g4)
+        tx(d,960,392,'somebody has to go down and ask',34,VIR,g4*ramp(t,c[5]+3.2,c[5]+4.2))
+    note(d,'a picture, not a measurement',a); return im
 DX=[330,640,950]; DNAME=['a small, sure reward','a gamble he knows','never opened']; DSUB=['0.40 every time','pays 55 times in 100','might pay nearly always, or hardly ever']
 def door(d,x,y,w,h,a,open_=0.,col=(120,78,44),light=False):
     rc(d,x-w/2-8,y-h-8,x+w/2+8,y,INK,a); rc(d,x-w/2,y-h,x+w/2,y,(255,236,170) if light else (36,40,44),a)
@@ -159,7 +190,7 @@ def sc_los(t):
     g=ramp(t,c[6]+1.2,c[6]+2.2); tx(d,X,474,'not to get: to find out',38,VIR,g*a)
     note(d,'Blake, Jerusalem, frontispiece. This impression was printed about 1832, after his death  ·  '+LOC,a); return im
 def programme(t):
-    L=[(0,sc_open),(cue('d2',0)-1.4,sc_want),(cue('d3',0)-1.4,sc_thel),(cue('d4',0)-1.4,sc_doors),(cue('d5',0)-1.4,sc_time),(cue('d6',0)-1.4,sc_three),(cue('d7',0)-1.4,sc_los)]; X=1.2; cur=0
+    L=[(0,sc_open),(cue('d2',0)-1.4,sc_want),(cue('d3',0)-1.4,sc_rungs),(cue('d4',0)-1.4,sc_doors),(cue('d5',0)-1.4,sc_time),(cue('d6',0)-1.4,sc_three),(cue('d7',0)-1.4,sc_los)]; X=1.2; cur=0
     for i,(a,f) in enumerate(L):
         if t>=a-X/2: cur=i
     im=L[cur][1](t)

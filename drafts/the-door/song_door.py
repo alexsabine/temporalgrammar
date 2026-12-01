@@ -88,8 +88,8 @@ for b in range(P('d1'),P('d2')):
 # I want: the getter alone, climbing its ladder a step each bar and never arriving
 for k,b in enumerate(range(P('d2'),P('d3'))):
     for q in range(4): harp(SCALE[min(len(SCALE)-1,1+(k+q)%9)]+ (12 if (k+q)>=9 else 0),b*BAR+q*BT,.13,(-.4,.4)[q%2])
-# Thel: the finder alone, hesitant; at the pit it turns and runs back down
-tf=CUES[[c[2] for c in CUES].index([c[2] for c in CUES if c[2].startswith('Thel is shown')][0])][1]-1.2
+# the ladder now: the finder alone, hesitant; where the question is put (does it reach?) it turns and runs back down
+tf=CUES[[c[2] for c in CUES].index([c[2] for c in CUES if c[2].startswith('Wanting can add rungs')][0])][1]-1.2
 for b in range(P('d3'),P('d4')):
     if abs(b*BAR-tf)<BAR: 
         for q in range(8): glass(SCALE[max(0,9-q)]+12,tf+q*.25*BT,.3*BT,.07,(.4,-.4)[q%2])
