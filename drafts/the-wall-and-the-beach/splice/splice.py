@@ -114,7 +114,8 @@ def overlay(I,t):
     return lay.resize((W,H),Image.LANCZOS)
 seg=[]; t_prev=0.
 for I in INS:
-    base=grab(I['cut']-(.3 if I['strip_before'] else 1/FPS+.002),f"base{I['id']}.png")        # where a subtitle is on screen, take the frame from before it starts to change; D=I['D']; n=int(round(D*FPS)); fd=WK+f"/ins{I['id']}"; os.makedirs(fd,exist_ok=True); [os.remove(fd+'/'+x) for x in os.listdir(fd)]; c=I['cues']
+    # where a subtitle is on screen, the frame is taken from before it starts to change
+    base=grab(I['cut']-(.3 if I['strip_before'] else 1/FPS+.002),f"base{I['id']}.png"); D=I['D']; n=int(round(D*FPS)); fd=WK+f"/ins{I['id']}"; os.makedirs(fd,exist_ok=True); [os.remove(fd+'/'+x) for x in os.listdir(fd)]; c=I['cues']
     bare=base.copy()
     if I['strip_before']: bare=strip(base,' ')                               # the old line is wiped from the strip once the new passage begins
     for k in range(n):
