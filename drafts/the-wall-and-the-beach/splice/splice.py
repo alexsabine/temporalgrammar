@@ -114,7 +114,7 @@ def overlay(I,t):
     return lay.resize((W,H),Image.LANCZOS)
 seg=[]; t_prev=0.
 for I in INS:
-    base=grab(I['cut']-1/FPS-.002,f"base{I['id']}.png"); D=I['D']; n=int(round(D*FPS)); fd=WK+f"/ins{I['id']}"; os.makedirs(fd,exist_ok=True); c=I['cues']
+    base=grab(I['cut']-1/FPS-.002,f"base{I['id']}.png"); D=I['D']; n=int(round(D*FPS)); fd=WK+f"/ins{I['id']}"; os.makedirs(fd,exist_ok=True); [os.remove(fd+'/'+x) for x in os.listdir(fd)]; c=I['cues']
     bare=base.copy()
     if I['strip_before']: bare=strip(base,' ')                               # the old line is wiped from the strip once the new passage begins
     for k in range(n):
@@ -129,10 +129,17 @@ for I in INS:
     seg.append((t_prev,I['cut'],fd,n)); t_prev=I['cut']
 # ---------- join ----------
 if os.environ.get('SPLICE_PREVIEW'): json.dump(REPORT,open(WK+'/report.json','w'),ensure_ascii=False,indent=1); sys.exit(0)
-cmd=['ffmpeg','-v','error','-y','-i',SRC]; fc=[]; lab=[]
-for k,(a,b,fd,n) in enumerate(seg): cmd+=['-framerate',str(FPS),'-i',fd+'/%05d.png']; fc.append(f"[0:v]trim=start={a:.4f}:end={b:.4f},setpts=PTS-STARTPTS,format=yuv420p[o{k}];[{k+1}:v]format=yuv420p,setpts=PTS-STARTPTS[i{k}]"); lab+=[f"[o{k}]",f"[i{k}]"]
-fc.append(f"[0:v]trim=start={t_prev:.4f},setpts=PTS-STARTPTS,format=yuv420p[oz]"); lab.append('[oz]'); fc.append(''.join(lab)+f"concat=n={len(lab)}:v=1:a=0[v]")
-cmd+=['-i',WK+'/new.wav','-filter_complex',';'.join(fc),'-map','[v]','-map',f'{len(seg)+1}:a','-r',str(FPS),'-c:v','libx264','-crf','18','-preset','slow','-profile:v','high','-level','3.1','-c:a','aac','-b:a','160k','-ar','48000','-movflags','+faststart',OUT]
-r=subprocess.run(cmd,capture_output=True)
+# each piece is encoded on its own with the same settings, then the pieces are laid end to end without encoding again
+ENC=['-r',str(FPS),'-c:v','libx264','-crf','18','-preset','medium','-profile:v','high','-level','3.1','-pix_fmt','yuv420p','-x264-params','keyint=48:min-keyint=48:scenecut=0','-an']
+def enc(args,name):
+    r=subprocess.run(['ffmpeg','-v','error','-y']+args+ENC+[WK+'/'+name],capture_output=True)
+    if r.returncode: print(r.stderr.decode()[-1200:]); sys.exit(1)
+    log('piece',name); return name
+pieces=[]; total=0
+for k,(a,b,fd,n) in enumerate(seg):
+    nf=int(round((b-a)*FPS)); pieces.append(enc(['-ss',f'{a:.4f}','-i',SRC,'-frames:v',str(nf)],f'p{k}.mp4')); pieces.append(enc(['-framerate',str(FPS),'-i',fd+'/%05d.png','-frames:v',str(n)],f'i{k}.mp4')); total+=nf+n
+pieces.append(enc(['-ss',f'{t_prev:.4f}','-i',SRC],'pz.mp4'))
+open(WK+'/list.txt','w').write(''.join(f"file '{WK}/{p}'\n" for p in pieces))
+r=subprocess.run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',WK+'/list.txt','-i',WK+'/new.wav','-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','160k','-ar','48000','-movflags','+faststart',OUT],capture_output=True)
 if r.returncode: print(r.stderr.decode()[-1500:]); sys.exit(1)
 json.dump(REPORT,open(S+'/inserted.json','w'),ensure_ascii=False,indent=1); print(json.dumps(REPORT,ensure_ascii=False,indent=1))
