@@ -66,7 +66,7 @@ REF=grab(134.5,'ref.png')                                                 # a fr
 STRIP=REF.crop((0,648,W,H)); clean=STRIP.crop((40,0,360,72)); STRIP.paste(clean,(360,0)); STRIP.paste(clean.transpose(Image.FLIP_LEFT_RIGHT),(680,0)); STRIP.paste(clean,(880,0)); MARK=REF.crop((1206,652,W,H)); STRIP.paste(clean.crop((0,0,80,72)),(1200,0))
 def strip(im,text):
     if not text: return im
-    f=IT(32); lines=textwrap.wrap(text,68); bh=34+38*len(lines); y0=H-bh; im=im.copy()
+    f=IT(32); lines=textwrap.wrap(text,68) or ['']; bh=34+38*len(lines); y0=H-bh; im=im.copy()
     for y in range(y0,H,72): im.paste(STRIP.crop((0,0,W,min(72,H-y))),(0,y))
     im.paste(STRIP.crop((0,0,W,6)),(0,y0)); im.paste(MARK,(1206,H-68)); d=ImageDraw.Draw(im)
     for k,l in enumerate(lines): w=d.textlength(l,font=f); d.text(((W-w)/2,y0+14+38*k),l,font=f,fill=INK)
