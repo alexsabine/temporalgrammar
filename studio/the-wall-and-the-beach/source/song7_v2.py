@@ -1,0 +1,70 @@
+# Score for "More Than One Ruler": the sort plays itself. Each swap plucks the note of the child who moves down the line (E minor pentatonic, tall = high);
+# a swap that sets the neighbours' score back adds a low muted note beneath it. When the line is in order it is played once, bottom to top.
+import numpy as np, wave, json, os, subprocess
+S=os.path.dirname(os.path.abspath(__file__)); SR=44100; BPM=72; BT=60/BPM; BAR=4*BT; rng=np.random.default_rng(16)
+TM=json.load(open(S+'/timing.json')); TOTAL=TM['total']; M=json.load(open(S+'/maths.json')); N_=json.load(open(S+'/script.json')); idx={}; k=0
+for c in N_: idx[c['id']]=k; k+=len(c['text'])
+cue=lambda s,i: TM['cues'][idx[s]+i][0]; CE=lambda s,i: TM['cues'][idx[s]+i][1]
+total=int((TOTAL+6)*SR); L=np.zeros(total); R=np.zeros(total)
+def put(sig,t,pan=0.,gain=1.):
+    i=int(t*SR); j=min(total,i+len(sig)); a=(pan+1)*np.pi/4
+    if j>i and i>=0: L[i:j]+=sig[:j-i]*np.cos(a)*gain; R[i:j]+=sig[:j-i]*np.sin(a)*gain
+m2f=lambda m:440*2**((m-69)/12)
+def env(n,a,r): e=np.ones(n); a=max(1,min(a,n//2)); r=max(1,min(r,n//2)); e[:a]=np.sin(np.linspace(0,np.pi/2,a))**2; e[-r:]*=np.cos(np.linspace(0,np.pi/2,r))**2; return e
+def string(m,dur,bright=.5):
+    f=m2f(m); P=max(2,int(round(SR/f))); n=int(dur*SR); buf=rng.uniform(-1,1,P); buf=np.convolve(buf,np.ones(5)/5,'same')*(1-bright)+buf*bright; out=np.empty(n); k=0; g=.9972 if f<200 else .9958 if f<500 else .993
+    while k<n:
+        q=min(P,n-k); out[k:k+q]=buf[:q]; buf=g*.5*(buf+np.roll(buf,1)); k+=q
+    return out*env(n,30,int(.25*SR))
+def pad(ch,t,dur,vol):
+    n=int(dur*SR); tt=np.arange(n)/SR; e=env(n,int(1.6*SR),int(2.2*SR))
+    for k,m in enumerate(ch):
+        f=m2f(m); s=sum(np.sin(2*np.pi*f*h*tt*(1+.0012*(k-1))+h*k)*h**-2.0 for h in range(1,7)); put(s*e*(.8+.2*np.sin(2*np.pi*.11*tt+k))*vol,t,(-.4,0,.4)[k%3])
+
+import sys; sys.argv=['x']; sys.path.insert(0,S); import film7 as F
+PENT=[52,55,57,59,62,64,67,69,71,74,76,79]                      # E minor pentatonic, low to high
+def sea(t0,dur,vol,period=7.5):                                 # the sea: filtered noise that swells and falls back
+    n=int(dur*SR); t=np.arange(n)/SR; X=np.fft.rfft(rng.normal(0,1,n)); f=np.fft.rfftfreq(n,1/SR); X*=np.exp(-((np.log(np.maximum(f,1))-np.log(520))/1.0)**2); x=np.fft.irfft(X,n); x/=np.abs(x).max()
+    sw=(.35+.65*np.maximum(0,np.sin(2*np.pi*t/period))**2)*(.8+.2*np.sin(2*np.pi*t/(period*2.7)+1)); e=env(n,int(2.5*SR),int(3*SR)); put(x*sw*e*vol,t0,-.25); put(np.roll(x,3301)*np.roll(sw,int(.6*SR))*e*vol,t0,.25)
+c=cue; w2=c('w2',0); w3=c('w3',0); w4=c('w4',0); w5=c('w5',0); w6=c('w6',0)
+sea(c('w1',0)-2.5, w4-c('w1',0)+2.5, .050); sea(w6-1.5, TOTAL-w6+1.5, .050)
+for q,m in enumerate([64,71,76]): put(string(m,5.,.35)*.14,1.4+q*BT,(-.3,0,.3)[q])
+# the game: each kick plucks the note of the child who kicks; the seven notes that will be remembered are the first seven
+ks=F.beach_model(); MEM=[]
+for k,(tk,i,j,dur) in enumerate(ks):
+    m=PENT[2+((i*2+k)%7)]; put(string(m,2.6,.5)*.19,tk,-.6+1.2*i/5)
+    if len(MEM)<7: MEM.append(m)
+while len(MEM)<7: MEM.append(PENT[2+len(MEM)])
+# looking back: the seven come again as the dots light; later they are joined, once, into the picture on the lid
+s1=c('w3',1)
+for k,m in enumerate(MEM): put(string(m,3.2,.4)*.15,s1+.3+k*.3,-.4+.8*k/6)
+for k,o in enumerate(F.ORD_A): put(string(MEM[o],2.6,.45)*.14,c('w3',3)+.4+k*2.6/7,0.)
+# the trap: the same seven, the same way, over and over, a little quicker and drier each lap
+t=w4+.3; lap=0
+while t<c('w4',3)-1.5:
+    step=max(.16,.34-.012*lap)
+    for k,o in enumerate(F.ORD_A): put(string(MEM[o],.9,.25)*(.12-.003*min(lap,20)),t+k*step,0.)
+    t+=7*step+.25; lap+=1
+pad([40,47,52],w4-.5,c('w4',3)-w4+1.,.018)
+# the ruler changes: one slow rising line while the child grows
+g0=c('w4',3)+1.0; g1=F.CE('w4',3)-2.2
+for k,m in enumerate([52,55,57,59,62,64,67,71]): put(string(m,3.4,.4)*.13,g0+(g1-g0)*k/7,-.3+.6*k/7)
+pad([45,52,57,60],c('w4',3)-.5,w5-c('w4',3)+1.,.016)
+# night: a clock that ticks evenly, then loses its place; then the seven, jumbled
+def tick(t,vol): n=int(.05*SR); tt=np.arange(n)/SR; put(np.sin(2*np.pi*1900*tt)*np.exp(-tt*120)*vol,t,.15)
+tt_=w5+.4; k=0
+while tt_<w5+9.5: tick(tt_,.05*max(0,1-(tt_-w5)/9.5)); k+=1; tt_+=.75 if tt_<w5+3.4 else float(np.random.default_rng(k).uniform(.2,1.4))
+r2=np.random.default_rng(31); t=w5+3.6
+while t<c('w5',2)-.5: m=MEM[r2.integers(7)]+12*int(r2.integers(-1,2)); put(string(m,3.6,.3)*.11,t,float(r2.uniform(-.7,.7))); t+=float(r2.uniform(.45,1.4))
+for i in range(6): put(string(64+12*(i%2),4.5,.35)*.10,c('w5',1)+1.2+i*.25,-.6+1.2*i/5)        # all of them are you: one note, six times
+for k,o in enumerate(F.ORD_B): put(string(MEM[o]+12,3.,.45)*.14,c('w5',2)+4.2+k*2.4/7,-.2+.4*k/6)   # joined again, another way
+pad([40,47,54,59],w5-.5,w6-w5+1.,.016)
+# morning: the first three again, and a held chord
+for q,m in enumerate([64,71,76]): put(string(m,5.,.4)*.15,w6+.4+q*BT,(-.3,0,.3)[q])
+for q,m in enumerate([40,52,59,64]): put(string(m,7.,.4)*.15,F.CE('w6',1)+.8+q*.05,(-.3,-.1,.1,.3)[q])
+def room(x):
+    y=x.copy()
+    for dl,g in ((.031,.22),(.047,.17),(.083,.12),(.139,.08)): dd=int(dl*SR); y[dd:]+=x[:-dd]*g
+    return y
+L=room(L); R=room(R); mx=max(np.abs(L).max(),np.abs(R).max()); st=np.stack([L,R],1)/mx*.85; n=int(TOTAL*SR); st=st[:n]; st[-int(3*SR):]*=np.linspace(1,0,int(3*SR))[:,None]
+w=wave.open(S+'/song.wav','wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((st*32767).astype(np.int16).tobytes()); w.close(); print('song',round(n/SR,1))
