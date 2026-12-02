@@ -7,5 +7,5 @@ node capture.js 0 $((N-1)) "${FRAMES:-frames}"; kill "$(cat /tmp/other-hand-serv
 T=$(python3 -c "import json;print(json.load(open('../timing.json'))['total'])")
 ffmpeg -v error -y -framerate 24 -i "${FRAMES:-frames}/%05d.jpg" -i ../the-other-hand-narrated.mp3 \
   -vf "fade=in:st=0:d=1.5:color=0x0c1a16,fade=out:st=$(python3 -c "print($T-1.7)"):d=1.6:color=0x0c1a16,format=yuv420p" \
-  -af "afade=out:st=$(python3 -c "print($T-2.2)"):d=2.1" -c:v libx264 -crf 20 -preset slow -profile:v high -level 3.1 -c:a aac -b:a 160k -ar 48000 -movflags +faststart -t "$T" ../the-other-hand.mp4
+  -af "afade=out:st=$(python3 -c "print($T-2.2)"):d=2.1" -c:v libx264 -crf 23 -preset slow -profile:v high -level 3.1 -c:a aac -b:a 160k -ar 48000 -movflags +faststart -t "$T" ../the-other-hand.mp4
 ls -la ../the-other-hand.mp4
