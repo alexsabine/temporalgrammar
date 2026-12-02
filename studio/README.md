@@ -30,11 +30,11 @@ Put downloaded assets in `studio/<film>/media/` (that folder is not committed).
 | Film | Folder | Picture | Music | Lines | Status |
 |---|---|---|---|---|---|
 | Equanimity | `equanimity` | yes | yes | 66 | on the site |
-| The Other Hand | `the-other-hand` | interactive page (`drafts/the-other-hand/workshop/`) | yes | 39 | draft |
-| The Door | `the-door` | yes | yes | 41 | draft |
+| The Other Hand | `the-other-hand` | the interactive page, filmed (`drafts/the-other-hand/film/`); the page itself is `drafts/the-other-hand/workshop/`, published at `museum/the-other-hand/` | yes | 39 | on the site |
+| The Door | `the-door` | yes | yes | 48 | draft (re-cut 1 December 2026: the ladder followed on) |
 | Golgonooza | `golgonooza` | yes | yes | 55 | on the site |
 | More than one ruler | `more-than-one-ruler` | yes | yes | 17 | on the site |
-| The Wall and the Beach | `the-wall-and-the-beach` | yes | yes | 117 | on the site |
+| The Wall and the Beach | `the-wall-and-the-beach` | yes | yes | 123 | on the site (six lines spliced in, 2 December 2026: see its reading script) |
 | Held | `held` | recording of the interactive piece | narration only | 79 | on the site |
 | The potter's wheel | `potters-wheel` | recording of the interactive piece | narration only | per chapter | on the site |
 | Two museums and a tunnel | `two-museums` | yes (silent cut) | none | 42 | on the site |
@@ -68,6 +68,7 @@ Put downloaded assets in `studio/<film>/media/` (that folder is not committed).
    - mix your voice with `__music.mp3` into `drafts/the-other-hand/workshop/story.mp3`;
    - copy the timing to `drafts/the-other-hand/timing.json`;
    - run `drafts/the-other-hand/workshop/build.py`.
+   - copy the rebuilt page to `museum/the-other-hand/`, and film it again with `drafts/the-other-hand/film/make_film.sh` for the film on the home page.
 
 ## House rules for edits
 - Plain, precise British English. No sentence starts with "And" or "But".

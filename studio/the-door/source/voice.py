@@ -1,9 +1,9 @@
 import json, wave, subprocess, numpy as np
 from piper import PiperVoice, SynthesisConfig
-P='/tmp/claude-0/x/piper/'; v=PiperVoice.load(P+'en_GB-vctk-medium.onnx',P+'en_GB-vctk-medium.onnx.json'); SID=json.load(open(P+'en_GB-vctk-medium.onnx.json'))['speaker_id_map']['p288']; SR=22050
+import os; P=os.environ.get('FILM_VOICE','/tmp/claude-0/-home-user/7139805f-d010-54dd-8f06-ab18066e0d22/scratchpad/films/piper/'); v=PiperVoice.load(P+'en_GB-vctk-medium.onnx',P+'en_GB-vctk-medium.onnx.json'); SID=json.load(open(P+'en_GB-vctk-medium.onnx.json'))['speaker_id_map']['p288']; SR=22050
 BPM=88; BT=60/BPM; BAR=4*BT
 def say(t):
-    t=t.replace('⟂','').strip().replace('’',"'").replace('Thel ','Thell ').replace('Los ','Loss ').replace('Los,','Loss,').replace('Los.','Loss.')
+    t=t.replace('⟂','').strip().replace('’',"'").replace('Thel ','Thell ').replace('thro ','through ').replace('Nights','Night\'s').replace('Times Ocean','Time\'s Ocean').replace('drownd','drowned').replace('possess’d','possessed').replace('Los ','Loss ').replace('Los,','Loss,').replace('Los.','Loss.')
     a=np.concatenate([c.audio_int16_array for c in v.synthesize(t,syn_config=SynthesisConfig(speaker_id=SID,length_scale=1.16))]).astype(np.float32)/32768
     nz=np.nonzero(np.abs(a)>.004)[0]; return a[max(0,nz[0]-400):nz[-1]+1200]
 up=lambda t,g: np.ceil(t/g-1e-6)*g

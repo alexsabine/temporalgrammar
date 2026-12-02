@@ -1,7 +1,7 @@
 # The Other Hand: lesson two of four (draft, unpublished)
 
-**Status:** finished as an immersive piece with a synthetic voice; **not on the site**. Not linked from any page.
-Alexander plans to record the narration himself (see `READING_SCRIPT.md`). After that, it gets an MP4 and goes into
+**Status:** finished as an immersive piece and as a film, both with a synthetic voice; **on the site** since 2 December 2026, after *Equanimity*.
+Alexander plans to record the narration himself (see `READING_SCRIPT.md`). After that, the film is made again from his voice and goes into
 *Learning at the Edges* on `index.html`, between *Equanimity* (lesson one) and *Golgonooza* (lesson four).
 Lesson three is `../the-door/`.
 
@@ -22,6 +22,8 @@ Lesson three is `../the-door/`.
 - `voice.py`: synthetic narration (Piper, en_GB-vctk p288). The model path inside is from the original build machine.
 - `song_fire.py`: the score.
 - `the-other-hand-narrated.mp3`: narration and score, 6 min 11 s. `the-other-hand-score.mp3`: score only.
+- The film, 6 min 11 s, is `museum/films/the-other-hand.mp4` (kept in one place only, because the site has a size limit). It is the workshop page filmed frame by frame in its story mode, with the narrated soundtrack.
+  `film/make_film.sh` makes it again (`film/capture.js` does the filming). On the site the film sits beside a link to the live workshop, as *At the Potter's Wheel* and *Held* do.
 - `READING_SCRIPT.md`: the script for Alexander to read aloud, with recording instructions.
 
 **To change the words:** edit `script.json`, re-run `voice.py` (or align a human recording to `timing.json`),

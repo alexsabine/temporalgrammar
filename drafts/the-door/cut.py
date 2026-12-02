@@ -1,6 +1,6 @@
 import json, os, subprocess, sys, textwrap
 from PIL import Image, ImageDraw, ImageFont
-S=os.path.dirname(os.path.abspath(__file__)); IT='/tmp/claude-0/-home-user/1edd5cc0-6987-5771-b57b-68d2ef3dbc39/scratchpad/clips/package/files/im-fell-english-latin-400-italic.woff'; FPS=24
+S=os.path.dirname(os.path.abspath(__file__)); IT=os.environ.get('FILM_FONTS','/tmp/claude-0/-home-user/7139805f-d010-54dd-8f06-ab18066e0d22/scratchpad/films/fonts/package/files/')+'im-fell-english-latin-400-italic.woff'; FPS=24
 TM=json.load(open(S+'/timing.json')); TOTAL=TM['total']; cues=TM['cues']; os.makedirs(S+'/subs',exist_ok=True)
 def run(c):
     r=subprocess.run(c,capture_output=True)
