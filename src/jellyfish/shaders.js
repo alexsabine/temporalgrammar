@@ -22,9 +22,9 @@ float caust(vec2 x,float d){
 }
 vec2 waveGrad(vec2 x){vec2 g=vec2(0.);for(int i=0;i<6;i++){float fi=float(i);float an=fi*2.399+.6;float kk=3.2+2.1*fi;vec2 k=vec2(cos(an),sin(an))*kk;float a=.030/(1.+1.3*fi);g+=a*k*cos(dot(k,x)+uTime*(.55+.22*fi)*sqrt(kk)+fi*1.7);}
   g+=.035*vec2(cos(x.x*.7+uTime*.6),cos(x.y*.55+x.x*.2+uTime*.45));
-  for(int i=0;i<4;i++){float fi=float(i);float an=fi*1.9+2.2;float kk=19.+9.*fi;vec2 k=vec2(cos(an),sin(an))*kk;g+=(.055/kk)*k*cos(dot(k,x)+uTime*(1.6+.5*fi)+fi*4.1)*1.6;}return g;}
+  for(int i=0;i<4;i++){float fi=float(i);float an=fi*1.9+2.2;float kk=19.+9.*fi;vec2 k=vec2(cos(an),sin(an))*kk;g+=(.055/kk)*k*cos(dot(k,x)+uTime*(1.6+.5*fi)+fi*4.1)*.9;}return g;}
 float causticAt(vec3 p){float z=depthOf(p);vec2 uv=p.xz+uWxz+uSun.xz*(z/max(uSun.y,.3));float k=exp(-z/13.)*smoothstep(0.,1.2,z);return mix(1.,caust(uv,clamp(z*.3,.5,2.6)),k);}
-float shaft(vec2 x){float s=0.;for(int i=0;i<4;i++){float fi=float(i);float an=fi*2.1+.4;vec2 k=vec2(cos(an),sin(an))*(.55+.42*fi);s+=sin(dot(k,x)+uTime*(.22+.09*fi)+fi*2.3)/(1.+.35*fi);}return exp(.85*s)-1.25;}
+float shaft(vec2 x){float s=0.;for(int i=0;i<4;i++){float fi=float(i);float an=fi*2.1+.4;vec2 k=vec2(cos(an),sin(an))*(.8+.85*fi);s+=sin(dot(k,x)+uTime*(.25+.12*fi)+fi*2.3)/(1.+.3*fi);}return exp(1.05*s)-1.2;}
 vec3 inscatter(vec3 rd,float z,float tmax){vec3 k=max(uC-uKd*rd.y,vec3(.012));float mu=dot(rd,uSun);float ph=.30+uSunFrac*(hg(mu,.72)*1.6);
   vec3 L=uB*ph*Ed(z)*(1.-exp(-k*tmax))/k;
   L+=Ed(z)*uUp*pow(max(rd.y,0.),2.5)*(1.-exp(-tmax*.25));return L;}
@@ -34,7 +34,7 @@ vec3 lightGel(vec3 P,vec3 N,vec3 V,float thin){
   float z=depthOf(P);vec3 E=Ed(z);float cs=causticAt(P);
   float ndl=dot(N,uSun);float wrap=clamp((ndl+.75)/1.75,0.,1.);
   float back=pow(clamp(dot(V,-normalize(uSun+N*.35)),0.,1.),3.)*thin;
-  vec3 direct=E*uSunFrac*cs*(wrap*1.05+back*1.9);
+  vec3 direct=E*uSunFrac*cs*(wrap*1.05+back*3.2);
   float up=N.y*.5+.5;vec3 amb=E*(1.-.55*uSunFrac)*(.22+.78*up*up)*.62+E*.10;
   float dl=length(uCam-P);vec3 lamp=uLampC*(.35+.65*abs(dot(N,V)))/(1.+dl*dl*3.5);
   vec3 gd=uGlowP-P;vec3 glow=uGlowC/(1.+dot(gd,gd)*900.);
@@ -54,13 +54,13 @@ void main(){
   /* shafts: march a little way and ask how much focused sunlight reaches each point */
   float sh=uSunFrac*exp(-zc/26.);
   if(sh>.004){float acc=0.;float tEnd=min(tmax,22.);float j=ign(gl_FragCoord.xy+fract(uTime)*37.);
-    for(int i=0;i<14;i++){float t=tEnd*(float(i)+j)/14.;vec3 p=uCam+rd*t;float z=depthOf(p);vec2 uv=p.xz+uWxz+uSun.xz*(z/max(uSun.y,.3));
+    for(int i=0;i<22;i++){float t=tEnd*(float(i)+j)/22.;vec3 p=uCam+rd*t;float z=depthOf(p);vec2 uv=p.xz+uWxz+uSun.xz*(z/max(uSun.y,.3));
       acc+=shaft(uv)*exp(-.10*t)*exp(-.05*max(z-zc,0.));}
-    float mu=dot(rd,uSun);col+=Ed(zc)*sh*uB*(hg(mu,.55)*4.+.25)*acc*tEnd*.05;}
+    float mu=dot(rd,uSun);col+=Ed(zc)*sh*uB*(hg(mu,.6)*5.+.3)*acc*tEnd*.036;}
   col=max(col,vec3(0.));
   /* the underside of the surface: sky through Snell's window, a mirror of the deep outside it */
   if(rd.y>1e-3&&tS<400.){vec3 ps=uCam+rd*tS;vec2 g=waveGrad(ps.xz+uWxz)*smoothstep(260.,8.,tS);vec3 n=normalize(vec3(-g.x,1.,-g.y));
-    float ci=dot(rd,n);float s2=1.777*(1.-ci*ci);float tir=smoothstep(.86,1.02,s2);
+    float ci=dot(rd,n);float s2=1.777*(1.-ci*ci);float tir=smoothstep(.62,1.22,s2);
     vec3 rf=reflect(rd,-n);rf.y=-abs(rf.y);vec3 srf=inscatter(rf,.5,80.)*.6*tir;
     if(tir<1.){vec3 tr=refract(rd,-n,1.333);if(dot(tr,tr)<.5)tr=normalize(vec3(rd.x,.05,rd.z));float ct=max(tr.y,0.);float F=.0204+.9796*pow(1.-ct,5.);float sd=max(dot(tr,uSunAir),0.);
       vec3 sky=uSky*(.9+1.6*ct)+uSunC*(pow(sd,900.)*60.+pow(sd,40.)*.9+pow(sd,6.)*.12);srf+=sky*(1.-F)*1.777*(1.-tir);}
@@ -87,10 +87,15 @@ void main(){
   float grain=fbm(dp*34.);
   if(uSurf<.5){
     /* outer skin: clear jelly, pink towards the margin, with warts that carry stinging cells and light cells */
-    vec3 w=voro(dp*17.+3.);float r0=.20+.22*w.z;wart=smoothstep(r0,r0*.45,w.x)*smoothstep(.07,.2,s)*(.55+.45*w.z)*smoothstep(1.13,1.0,s);
-    float w2=smoothstep(.16,.04,voro(dp*46.).x)*.35*smoothstep(.2,.6,s);
-    alb=mix(vec3(.93,.80,.88),vec3(.96,.56,.74),smoothstep(.45,1.05,s));alb=mix(alb,vec3(.70,.16,.36),clamp(wart*.9+w2*.5,0.,1.));
-    dens=.085+.10*smoothstep(.6,1.05,s)+.9*wart+.25*w2+.10*grain*s+.22*smoothstep(1.0,1.1,s);
+    vec3 w=voro(dp*21.+3.);float r0=.22+.20*w.z;wart=smoothstep(r0,r0*.5,w.x)*smoothstep(.04,.14,s)*(.6+.4*w.z)*smoothstep(.98,.80,s);
+    /* towards the margin the warts draw out into streaks along each lappet */
+    vec3 wm=voro(vec2(s*5.5,th*10.186)+vec2(1.3,0.));float wst=smoothstep(.30,.12,wm.x)*smoothstep(.72,.88,s)*smoothstep(1.12,1.02,s);wart=max(wart,wst*.9);
+    float core=smoothstep(r0*.75,r0*.2,w.x)*smoothstep(.04,.14,s)*smoothstep(.98,.80,s);
+    float w2=smoothstep(.20,.05,voro(dp*58.).x)*.5*smoothstep(.12,.5,s);
+    float lap=smoothstep(.80,1.02,s);float bar=smoothstep(.25,.85,.5+.5*cos(th*32.))*lap;
+    alb=mix(vec3(.95,.70,.58),vec3(.95,.50,.66),smoothstep(.25,1.0,s));alb=mix(alb,vec3(.93,.38,.58),bar*.6);
+    alb=mix(alb,mix(vec3(.72,.20,.26),vec3(.58,.14,.36),w.z),clamp(wart*.95+w2*.55,0.,1.));alb=mix(alb,vec3(.36,.07,.16),core*.7);
+    dens=.085+.13*smoothstep(.5,1.05,s)+2.0*wart+1.2*core+.32*w2+.14*grain*s+.30*bar+.25*smoothstep(1.0,1.1,s);
     /* light: a wave from each touch, brightest in the warts */
     float I=0.;for(int i=0;i<4;i++){vec4 st=uStim[i];float d=length(dp-st.xy)*uLs;float wide=i==0?uStimW.x:i==1?uStimW.y:i==2?uStimW.z:uStimW.w;
       float a=kern(uTm-st.z-d/.22)*st.w;a*=mix(smoothstep(.022,.004,d),1.,wide);I+=a;}
@@ -106,18 +111,21 @@ void main(){
     float gband=smoothstep(.055,.0,abs(s-(.345+.032*sin(th*44.+sin(th*9.)*2.))))*smoothstep(-.05,.45,q4);
     float fil=smoothstep(.5,.9,vnoise(dp*80.))*stom*smoothstep(-.2,.6,q4);
     float mus=smoothstep(.40,.47,s)*smoothstep(.97,.90,s);float fib=.5+.5*sin(s*330.+grain*3.);
-    alb=mix(vec3(.94,.82,.90),vec3(.86,.30,.55),gband);alb=mix(alb,vec3(.95,.70,.74),stom*.6);
-    dens=.05+.05*mus*fib+1.5*gband+.22*stom+.5*fil+.5*septa*.4+.12*smoothstep(1.,1.1,s);
+    alb=mix(vec3(.96,.78,.80),vec3(.92,.34,.50),gband);alb=mix(alb,vec3(.98,.62,.50),stom*.75);alb=mix(alb,vec3(.80,.36,.44),septa*.7);
+    float rib=smoothstep(.3,.9,.5+.5*cos(th*32.))*smoothstep(.36,.5,s)*smoothstep(1.02,.9,s);alb=mix(alb,vec3(.95,.50,.62),rib*.5);
+    dens=.07+.10*mus*fib+1.7*gband+.55*stom+.6*fil+.45*septa+.22*rib+.14*smoothstep(1.,1.1,s);
     if(uLayer>.5&&uLayer<1.5){float f2=smoothstep(.2,.9,fib);xr=mix(vec3(.55,.10,.05),vec3(1.,.62,.15),vDyn.x)*mus*(.10+.95*vDyn.x)*(.15+.85*f2*f2);
       float rad=smoothstep(.6,1.,abs(sin(th*48.)))*smoothstep(.82,.95,s)*smoothstep(1.1,1.,s);xr+=vec3(.9,.75,.3)*rad*(.1+.8*vDyn.y);}
     if(uLayer>1.5&&uLayer<2.5){vec3 v2=voro(dp*13.+5.);float net=smoothstep(.05,.0,v2.y-v2.x)*smoothstep(.2,.3,s);xr=vec3(.25,.75,1.)*(net*(.16+1.5*vDyn.z)+.10*vDyn.z);}
     if(uLayer>2.5&&uLayer<3.5){float pou=smoothstep(.30,.34,s)*smoothstep(.98,.9,s)*(1.-septa);
       xr=vec3(1.,.62,.18)*(stom*(.15+1.5*uGut)*(.6+.4*vnoise(dp*30.+uTm*.5))+pou*(.05+1.25*vDyn.w)*(.75+.25*sin(s*40.-uTm*2.)))+vec3(.9,.3,.5)*gband*.25+vec3(.5,.7,1.)*septa*.3;}
   }
+  alb=pow(alb,vec3(1.55));
   float a=1.-exp(-dens*uDim/max(nv,.14));
   float thin=1.-.6*a;
   vec3 L=lightGel(vPos,N,V,thin);
-  vec3 col=alb*L*a+Ed(depthOf(vPos))*rim*.05*(1.-a);
+  vec3 col=alb*L*a+Ed(depthOf(vPos))*rim*.11*(1.-a);
+  {float zz=depthOf(vPos);vec3 H=normalize(uSun+V);float sp=pow(max(dot(N,H),0.),70.)*(.5+1.5*wart);col+=(Ed(zz)*uSunFrac*causticAt(vPos)*sp*.55+uLampC*pow(nv,48.)*.04)*(1.-uSurf);}
   float xa=uX;col*=mix(1.,.16,xa);a*=mix(1.,.42,xa);
   col+=xa*(vec3(.16,.34,.55)*rim*.55+xr)+emi;
   gl_FragColor=vec4(col*exp(-uC*length(vPos-uCam)),a);
@@ -134,23 +142,29 @@ void main(){
   vec3 V=normalize(uCam-vPos);vec3 N=normalize(vN);if(dot(N,V)<0.)N=-N;float nv=abs(dot(N,V));
   float u=vUv.x,v=vUv.y,av=abs(v);vec3 alb;float dens;vec3 xr=vec3(0.);vec3 emi=vec3(0.);
   if(uKind<.5){ /* oral arm: a folded, frilled curtain with a groove down the middle */
-    float sp=smoothstep(.62,.9,vnoise(vec2(u*90.,v*7.)+floor(uKind)));
-    float edge=smoothstep(.55,1.,av);float groove=smoothstep(.16,.0,av);
-    alb=mix(vec3(.96,.72,.84),vec3(.93,.40,.64),edge*.7+groove*.5);alb=mix(alb,vec3(.66,.16,.38),sp*.8);
-    dens=.07+.20*edge*edge+.22*groove+.7*sp+.08*vnoise(vec2(u*40.,v*3.));dens*=smoothstep(1.,.93,u)*.9+.1;
+    /* a firm spotted rod down the middle, a thin pleated frill either side */
+    float rod=smoothstep(.40,.24,av);float rr=sqrt(max(0.,1.-av*av/.16));
+    vec2 q=vec2(u*64.,v*5.)+3.;vec2 qi=floor(q),qf=fract(q);float d1=9.,idv=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y));vec2 r=g+hash22(qi+g)-qf;float d=dot(r,r);if(d<d1){d1=d;idv=hash21(qi+g+1.7);}}
+    float sp=smoothstep(.30+.12*idv,.10,sqrt(d1))*rod;
+    float edge=smoothstep(.34,.8,av);float groove=smoothstep(.10,.0,av);
+    float pleat=.5+.5*sin(u*430.+sin(u*31.)*4.+av*5.);float lip=smoothstep(.84,.97,av);
+    alb=mix(vec3(.96,.50,.66),vec3(.84,.50,.88),edge);alb=mix(alb,vec3(.98,.84,.97),lip*.55);alb*=mix(1.,.72+.28*rr,rod);
+    alb=mix(alb,mix(vec3(.50,.11,.24),vec3(.42,.12,.38),idv),sp*.9);
+    dens=.10+rod*(.75+.35*rr)+1.3*sp+edge*(.13+.26*pleat*pleat)+.45*lip+.15*groove+.06*vnoise(vec2(u*40.,v*3.));dens*=smoothstep(1.,.93,u)*.9+.1;
     if(uLayer>2.5&&uLayer<3.5)xr=vec3(1.,.62,.18)*groove*(.25+.4*sin(u*60.+uTm*3.)*.5+.3);
     if(uLayer>1.5&&uLayer<2.5)xr=vec3(.85,.42,1.)*(groove*.12+vSig.x*1.6);
     if(uLayer>4.5)xr=vec3(1.,.45,.2)*sp*.5;
     emi=uBio*vSig.y*(.06+1.1*sp+.25*edge);
   }else{ /* tentacle: a thin tube beaded with batteries of stinging cells */
     float bead=smoothstep(.42,.75,vnoise(vec2(u*120.,2.7)));float round=sqrt(max(0.,1.-v*v));
-    alb=mix(vec3(.93,.60,.74),vec3(.74,.20,.40),bead*.8);dens=(.42+.5*bead)*round*round;nv=mix(.45,1.,round);
+    alb=mix(vec3(.97,.80,.86),vec3(.84,.36,.52),bead*.8);dens=(.34+.55*bead)*round*round;nv=mix(.45,1.,round);
     if(uLayer>1.5&&uLayer<2.5)xr=vec3(.85,.42,1.)*(.10+vSig.x*2.6)*round;
     if(uLayer>4.5)xr=vec3(1.,.45,.2)*bead*round*.9;
     if(uLayer>2.5&&uLayer<3.5)xr=vec3(1.,.62,.18)*.06*round;
     emi=uBio*vSig.y*(.08+.9*bead)*round;
   }
-  float a=1.-exp(-dens/max(nv,.2));
+  alb=pow(alb,vec3(1.55));
+  float a=1.-exp(-dens*1.7/max(nv,.2));
   vec3 col=alb*lightGel(vPos,N,V,1.-.5*a)*a;
   col*=mix(1.,.16,uX);a*=mix(1.,.5,uX);col+=uX*(xr+vec3(.16,.34,.55)*pow(1.-nv,2.)*.25)+emi;
   gl_FragColor=vec4(col*exp(-uC*length(vPos-uCam)),a);

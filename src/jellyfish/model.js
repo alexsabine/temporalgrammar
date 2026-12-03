@@ -109,7 +109,7 @@ const JM = (function () {
   function make(opts) {
     opts = opts || {};
     const R = rng32(opts.seed || 7), gauss = () => { let u = 0; while (u < 1e-9) u = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * R()); };
-    const set = { dT: 0, dS: 0, prey: 1, turb: 1, moon: 0.85 };
+    const set = { dT: 0, dS: 0, prey: 1, turb: 1, moon: 0.85, hold: false };
     const S = {
       set, tm: 0, te: 0, hour0: opts.hour === undefined ? 20.2 : opts.hour, hour: 0, day: 0,
       p: [0, -(opts.depth === undefined ? 16 : opts.depth), 0], pm: [0, 0, 0], v: [0, 0, 0],
@@ -157,7 +157,7 @@ const JM = (function () {
       else { const th = (i - NTENT + 0.5) * TAU / NARM; bodyPt(th, 0.07 * S.Ls, (tab(TAB.y0s, S.qm) + ORIGIN - 0.50) * S.Ls, out, o); }
     }
     function initChains() {
-      for (let i = 0; i < NCH; i++) { rootOf(i, root, i * 3); const n = chN(i), L = (i < NTENT ? 2.3 * S.ext : 2.1) * S.D / (n - 1); segL[i] = L;
+      for (let i = 0; i < NCH; i++) { rootOf(i, root, i * 3); const n = chN(i), L = (i < NTENT ? 2.8 * S.ext : 2.1) * S.D / (n - 1); segL[i] = L;
         for (let k = 0; k < CN; k++) { const o = (i * CN + k) * 3; X[o] = root[i * 3] - S.a[0] * L * k + (R() - 0.5) * 1e-3; X[o + 1] = root[i * 3 + 1] - S.a[1] * L * k; X[o + 2] = root[i * 3 + 2] - S.a[2] * L * k + (R() - 0.5) * 1e-3; Xp[o] = X[o]; Xp[o + 1] = X[o + 1]; Xp[o + 2] = X[o + 2]; } }
     }
     const KE = [0, 0], uw = [0, 0, 0];
@@ -177,19 +177,23 @@ const JM = (function () {
       out[0] = ux; out[1] = uy; out[2] = uz;
     }
     function stepChains(h) {
-      const bc = [0, 0, 0]; bodyPt(0, 0, (ORIGIN - 0.36) * S.Ls, bc, 0); const br = tab(TAB.rMax, S.qm) * S.Ls * 0.98, kd = 1 - Math.exp(-h / 0.16);
+      const bc = [0, 0, 0]; bodyPt(0, 0, (ORIGIN - 0.36) * S.Ls, bc, 0); const br = tab(TAB.rMax, S.qm) * S.Ls * 0.98, kdA = 1 - Math.exp(-h / 0.22), kdT = 1 - Math.exp(-h / 0.5);
       for (let i = 0; i < NCH; i++) {
-        const n = chN(i), tent = i < NTENT, want = (tent ? 2.3 * S.ext : 2.1) * S.D / (n - 1); segL[i] += (want - segL[i]) * (1 - Math.exp(-h / 2.5));
+        const n = chN(i), tent = i < NTENT, want = (tent ? 2.8 * S.ext : 2.1) * S.D / (n - 1); segL[i] += (want - segL[i]) * (1 - Math.exp(-h / 2.5));
         rootOf(i, root, i * 3); const o0 = i * CN * 3; X[o0] = root[i * 3]; X[o0 + 1] = root[i * 3 + 1]; X[o0 + 2] = root[i * 3 + 2];
         const sinkV = tent ? 0.0035 : 0.0022, th = tent ? (i + 0.5) * TAU / NTENT : (i - NTENT + 0.5) * TAU / NARM, cs = Math.cos(th), sn = Math.sin(th);
         for (let k = 1; k < n; k++) {
           const o = o0 + k * 3; let vx = (X[o] - Xp[o]) / h, vy = (X[o + 1] - Xp[o + 1]) / h, vz = (X[o + 2] - Xp[o + 2]) / h;
           ringVel(X[o], X[o + 1], X[o + 2], uw);
+          /* a thread does not follow every eddy: it feels the wake softened, and never faster than a gentle current */
+          { const lim = tent ? 0.012 : 0.02, g = tent ? 0.4 : 0.7, m = Math.hypot(uw[0], uw[1], uw[2]) * g, f = m > lim ? g * lim / m : g; uw[0] *= f; uw[1] *= f; uw[2] *= f; }
+          const kd = tent ? kdT : kdA;
           /* a little stiffness near the root holds the arms and tentacles to their own compass point */
           const st = (tent ? 0.012 : 0.02) * Math.exp(-k / (tent ? 3 : 5)), ox = (S.e1[0] * cs + S.e2[0] * sn) * (tent ? 0.5 : 0.25) - S.a[0], oy = (S.e1[1] * cs + S.e2[1] * sn) * (tent ? 0.5 : 0.25) - S.a[1], oz = (S.e1[2] * cs + S.e2[2] * sn) * (tent ? 0.5 : 0.25) - S.a[2];
           vx += (uw[0] + ox * st - vx) * kd; vy += (uw[1] - sinkV + oy * st - vy) * kd; vz += (uw[2] + oz * st - vz) * kd;
           Xp[o] = X[o]; Xp[o + 1] = X[o + 1]; Xp[o + 2] = X[o + 2]; X[o] += vx * h; X[o + 1] += vy * h; X[o + 2] += vz * h;
         }
+        { const b = tent ? 0.025 : 0.02; for (let k = 1; k < n - 1; k++) { const o = o0 + k * 3; for (let c = 0; c < 3; c++) X[o + c] += b * (0.5 * (X[o - 3 + c] + X[o + 3 + c]) - X[o + c]); } } /* bending stiffness: kinks ease out */
         for (let k = 1; k < n; k++) { /* follow the leader: each node keeps its distance from the one before */
           const o = o0 + k * 3, b = o - 3; let dx = X[o] - X[b], dy = X[o + 1] - X[b + 1], dz = X[o + 2] - X[b + 2]; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-9, f = segL[i] / d;
           X[o] = X[b] + dx * f; X[o + 1] = X[b + 1] + dy * f; X[o + 2] = X[b + 2] + dz * f;
@@ -267,6 +271,8 @@ const JM = (function () {
       if (S.T > 26.5) dv = Math.min(dv, -0.6 * sstep(26.5, 28.5, S.T));
       if (z < 3.5) dv = Math.min(dv, -sstep(3.5, 1.0, z));
       if (z > 480) dv = Math.max(dv, sstep(480, 520, z));
+      /* a setting: stay near the top and rise and fall gently, as animals met by divers in daylight do */
+      if (set.hold) dv = clamp(0.1 + (z - (4.8 + 1.4 * Math.sin(S.tm * TAU / 420))) / 1.5, -0.8, 0.8);
       S.dv = dv;
       S.wander += gauss() * Math.sqrt(Math.min(dte, 60)) * 0.045;
       const hz = Math.sqrt(Math.max(0, 1 - dv * dv)) * 0.9 + 0.1, d = S.drive; d[0] = Math.cos(S.wander) * hz; d[1] = dv; d[2] = Math.sin(S.wander) * hz;

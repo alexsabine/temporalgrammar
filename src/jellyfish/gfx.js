@@ -10,7 +10,7 @@ const GFX = (function () {
     uWxz: { value: new T3.Vector2() }
   };
   const mat = (vs, fs, extra, opt) => new T3.ShaderMaterial(Object.assign({ vertexShader: vs, fragmentShader: fs, uniforms: Object.assign({}, U, extra || {}) }, opt || {}));
-  const view = { az: 0.6, pol: 1.38, dist: 0.46, taz: 0.6, tpol: 1.38, tdist: 0.46, idle: 0, auto: true };
+  const view = { az: 0.6, pol: 1.78, dist: 0.5, taz: 0.6, tpol: 1.78, tdist: 0.5, idle: 0, auto: true };
   const foc = [0, 0, 0], st = { layer: 0, x: 0, lamp: 1, lampOn: true, expo: 1, A: 0, q: 1, labels: false, glow: 0, off: [0, 0] };
   let dome, bell = {}, armMesh, tentMesh, manub, snow, trPts, preyPts, bolPts, rhoPts, ringLines = [];
   let post = null;
@@ -118,7 +118,7 @@ const GFX = (function () {
           const bx = ty * nz - tz * ny, by = tz * nx - tx * nz, bz = tx * ny - ty * nx;
           const w = D * (0.035 + 0.13 * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.06 + 0.03)), 0.7)) * (1 - 0.4 * u);
           chainSignals(JM.NTENT + a, u, 2.1 * D, sg);
-          for (let j = 0; j < NVA; j++) { const v = j / (NVA - 1) * 2 - 1, av = Math.abs(v), A = w * 0.30 * av * av, ph = u * TAU * 9 * (1 + 0.12 * Math.sin(u * 9 + a)) - tm * 0.9 + (v > 0 ? 0 : 2.1) + a * 1.7, sp = Math.sin(ph) + 0.35 * Math.sin(2.7 * ph + a), cp = Math.cos(ph), s2 = Math.sin(2 * ph + 1);
+          for (let j = 0; j < NVA; j++) { const v = j / (NVA - 1) * 2 - 1, av = Math.abs(v), A = w * 0.40 * av * Math.sqrt(av), ph = u * TAU * 6.5 * (1 + 0.12 * Math.sin(u * 9 + a)) - tm * 0.9 + (v > 0 ? 0 : 2.1) + a * 1.7, sp = Math.sin(ph) + 0.35 * Math.sin(2.7 * ph + a), cp = Math.cos(ph), s2 = Math.sin(2 * ph + 1);
             const fb = v * w * 0.8 + A * 0.25 * s2, fn = (av * av - 0.3) * w * 0.55 + A * sp, ft = A * 0.3 * cp, o = ((a * NUA + i) * NVA + j) * 3;
             pos[o] = cl[i * 3] + bx * fb + nx * fn + tx * ft; pos[o + 1] = cl[i * 3 + 1] + by * fb + ny * fn + ty * ft; pos[o + 2] = cl[i * 3 + 2] + bz * fb + nz * fn + tz * ft;
             const o2 = ((a * NUA + i) * NVA + j) * 2; sig[o2] = sg[0]; sig[o2 + 1] = sg[1]; }
@@ -130,10 +130,10 @@ const GFX = (function () {
       }
       armMesh.geometry.attributes.position.needsUpdate = true; armMesh.geometry.attributes.normal.needsUpdate = true; armMesh.geometry.attributes.aSig.needsUpdate = true; }
     { const pos = tentMesh.geometry.attributes.position.array, nor = tentMesh.geometry.attributes.normal.array, sig = tentMesh.geometry.attributes.aSig.array, pxw = 2 * Math.tan(camera.fov * Math.PI / 360) / canvas.height;
-      for (let a = 0; a < JM.NTENT; a++) { sampleChain(a, JM.TN, NUT); const len = 2.3 * S.ext * D;
+      for (let a = 0; a < JM.NTENT; a++) { sampleChain(a, JM.TN, NUT); const len = 2.8 * S.ext * D;
         for (let i = 0; i < NUT; i++) { const u = i / (NUT - 1), i0 = Math.max(0, i - 1), i1 = Math.min(NUT - 1, i + 1); const tx = cl[i1 * 3] - cl[i0 * 3], ty = cl[i1 * 3 + 1] - cl[i0 * 3 + 1], tz = cl[i1 * 3 + 2] - cl[i0 * 3 + 2];
           const vx = camPos.x - cl[i * 3], vy = camPos.y - cl[i * 3 + 1], vz = camPos.z - cl[i * 3 + 2], dist = Math.hypot(vx, vy, vz); let sx = ty * vz - tz * vy, sy = tz * vx - tx * vz, sz = tx * vy - ty * vx; const l = Math.hypot(sx, sy, sz) || 1;
-          const w = Math.max(D * (0.0075 * (1 - 0.65 * u) + 0.0015) / (0.45 + 0.55 * S.ext), dist * pxw * 0.9) / l; sx *= w; sy *= w; sz *= w;
+          const w = Math.max(D * (0.0052 * (1 - 0.7 * u) + 0.0011) / (0.45 + 0.55 * S.ext), dist * pxw * 0.9) / l; sx *= w; sy *= w; sz *= w;
           chainSignals(a, u, len, sg);
           for (let j = 0; j < 2; j++) { const o = ((a * NUT + i) * 2 + j) * 3, sgn = j ? 1 : -1; pos[o] = cl[i * 3] + sx * sgn; pos[o + 1] = cl[i * 3 + 1] + sy * sgn; pos[o + 2] = cl[i * 3 + 2] + sz * sgn; nor[o] = vx / dist; nor[o + 1] = vy / dist; nor[o + 2] = vz / dist; const o2 = ((a * NUT + i) * 2 + j) * 2; sig[o2] = sg[0]; sig[o2 + 1] = sg[1]; } } }
       tentMesh.geometry.attributes.position.needsUpdate = true; tentMesh.geometry.attributes.normal.needsUpdate = true; tentMesh.geometry.attributes.aSig.needsUpdate = true; }
@@ -219,13 +219,13 @@ const GFX = (function () {
     const lux0 = S.lux0, Eamb = Math.max(1e-12, JM.lightAt(zc, lux0, turb)), A = 0.95 * Math.pow(Eamb / (Eamb + 25), 0.2), expo = A / Eamb; st.expo = st.ready ? st.expo * Math.pow(expo / st.expo, 1 - Math.exp(-dt / 0.6)) : expo; st.ready = true; st.A = A;
     const e = lux0 * st.expo, tr = Math.exp(-P.Kd[0] * turb * zc), tgn = Math.exp(-P.Kd[1] * turb * zc), tb = Math.exp(-P.Kd[2] * turb * zc), mx = Math.max(tr, tgn, tb, 1e-30);
     /* the eye half-adapts to the colour of the light as well as to its strength */
-    let wr = Math.min(9, Math.pow(Math.max(tr / mx, 1e-9), -0.5)), wg = Math.min(9, Math.pow(Math.max(tgn / mx, 1e-9), -0.5)), wb = Math.pow(tb / mx, -0.5); const nrm = (0.25 * tr + 0.45 * tgn + 0.3 * tb) / (0.25 * tr * wr + 0.45 * tgn * wg + 0.3 * tb * wb);
+    const wbx = -0.5 + 0.1 * sstep(0.5, 0.9, A); let wr = Math.min(9, Math.pow(Math.max(tr / mx, 1e-9), wbx)), wg = Math.min(9, Math.pow(Math.max(tgn / mx, 1e-9), wbx)), wb = Math.pow(tb / mx, wbx); const nrm = (0.25 * tr + 0.45 * tgn + 0.3 * tb) / (0.25 * tr * wr + 0.45 * tgn * wg + 0.3 * tb * wb);
     U.uE0.value.set(e * wr * nrm, e * wg * nrm, e * wb * nrm); U.uKd.value.set(P.Kd[0] * turb, P.Kd[1] * turb, P.Kd[2] * turb); U.uC.value.set(P.Kd[0] * turb * 1.6 + 0.03 * turb, P.Kd[1] * turb * 1.6 + 0.03 * turb, P.Kd[2] * turb * 1.6 + 0.03 * turb);
     const el = S.sunEl, day = el > 0, alt = day ? el : -el, az = S.sunAz + (day ? 0 : Math.PI), ch = Math.cos(alt), hx = ch * Math.sin(az), hz = ch * Math.cos(az);
     U.uSunAir.value.set(hx, Math.sin(alt), hz); const wx = hx / 1.333, wz = hz / 1.333; U.uSun.value.set(wx, Math.sqrt(Math.max(0.05, 1 - wx * wx - wz * wz)), wz).normalize();
     const sl = JM.surfaceLux(el, J.set.moon), frac = day ? 0.8 * sstep(0, 0.24, alt) * sl.sun / sl.total : 0.6 * sstep(0, 0.24, alt) * (sl.night - 0.0015) / sl.total; U.uSunFrac.value = frac;
     const dusk = 1 - sstep(0, 0.3, Math.abs(el)); U.uSky.value.set(e * 0.30 * (0.62 + 0.5 * dusk), e * 0.30 * (0.78 + 0.05 * dusk), e * 0.30 * (1.0 - 0.25 * dusk)); const sc = e * frac * (day ? 1 : 0.5); U.uSunC.value.set(sc * (1 + 0.3 * dusk), sc * (0.95 - 0.2 * dusk), sc * (0.85 - 0.4 * dusk));
-    st.lamp += ((st.lampOn ? 1 : 0) - st.lamp) * (1 - Math.exp(-dt / 0.35)); const lamp = st.lamp * 0.62 * (1 - 0.75 * sstep(0.45, 0.92, A)); U.uLampC.value.set(lamp, lamp * 0.97, lamp * 0.9);
+    st.lamp += ((st.lampOn ? 1 : 0) - st.lamp) * (1 - Math.exp(-dt / 0.35)); const lamp = st.lamp * (0.62 + 0.22 * sstep(0.45, 0.92, A));   /* by day the lamp is a diver's strobe: it has to beat the blue */ U.uLampC.value.set(lamp, lamp * 0.97, lamp * 0.9);
     const bio = clamp(1.6 * st.expo, 0, 2.4); U.uBio.value.set(0.10 * bio, 0.50 * bio, 1.0 * bio);
     let g = 0; for (const s of S.stims) g += s.amp * kern(S.tm - s.t0 - 0.15); st.glow = g; U.uGlowP.value.set(S.pm[0] - foc[0], S.pm[1] - foc[1], S.pm[2] - foc[2]); U.uGlowC.value.set(0.03 * bio * g, 0.15 * bio * g, 0.3 * bio * g);
     U.uTime.value = time; U.uTm.value = S.tm; U.uDepth0.value = depth0; U.uCam.value.copy(cp); U.uLayer.value = st.layer; U.uX.value = st.x;

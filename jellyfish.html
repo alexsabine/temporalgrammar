@@ -237,6 +237,8 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
   <label class="slide"><span>Prey</span><input type="range" id="s-prey" min="0" max="3" step="0.05" value="1"><output id="so-prey"></output></label>
   <label class="slide"><span>Cloudiness</span><input type="range" id="s-turb" min="0.6" max="3" step="0.05" value="1"><output id="so-turb"></output></label>
   <label class="slide"><span>Moon</span><input type="range" id="s-moon" min="0" max="1" step="0.05" value="0.85"><output id="so-moon"></output></label>
+  <p style="margin:10px 0 6px;color:var(--t3);font-size:12px;line-height:1.45">Most mauve stingers spend the day in the dark, hundreds of metres down. Some stay up, and those are the ones divers meet. This is a setting.</p>
+  <button class="btn" id="b-hold" aria-pressed="true" style="width:100%">Staying near the surface</button>
   <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" id="b-reset">Put the sea back</button><button class="btn" id="b-new">A new medusa</button></div>
 </section>
 <div id="tip"></div>
@@ -274,7 +276,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 <li>The water is not solved in full: the wake is a handful of ideal vortex rings, not a fluid simulation, and the size of the stopping ring's push is a setting chosen to give about the measured gain.</li>
 <li>The thrust rule is a simple one for a rowing bell. Published jet models (Daniel 1983) give a much smaller thrust for an animal this shape, and suction on the outside of the bell (Gemmell and others 2015) is not modelled.</li>
 <li>Catch chance, pulse rate against size, the light band the animal keeps to, and how fast the light store refills are settings, not measurements. No flash has been timed in <em>Pelagia</em>; the wave here is timed from other jellyfish.</li>
-<li>The climb at dusk is too slow. The model animal swims at about 2.5 cm a second and reaches the surface near one or two in the morning; real ones are up soon after dark. A test written before the run bet on a mean night depth under 60 m and the model gave about 70 m, so that bet failed.</li>
+<li>The climb at dusk is too slow. The model animal swims at about 2.5 cm a second and reaches the surface near one or two in the morning; real ones are up soon after dark. A test written before the run bet on a mean night depth under 60 m and the model gave more than 100 m, so that bet failed.</li>
 <li>No spawning, no ageing, no predators, no currents, no other jellyfish. The lamp does not disturb the animal, though a real one would.</li>
 <li>The muscle layout and the contents of the rhopalia are the usual ones for this family; they were not checked for this species. The page has no sound.</li>
 </ul>
@@ -394,7 +396,7 @@ const JM = (function () {
   function make(opts) {
     opts = opts || {};
     const R = rng32(opts.seed || 7), gauss = () => { let u = 0; while (u < 1e-9) u = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * R()); };
-    const set = { dT: 0, dS: 0, prey: 1, turb: 1, moon: 0.85 };
+    const set = { dT: 0, dS: 0, prey: 1, turb: 1, moon: 0.85, hold: false };
     const S = {
       set, tm: 0, te: 0, hour0: opts.hour === undefined ? 20.2 : opts.hour, hour: 0, day: 0,
       p: [0, -(opts.depth === undefined ? 16 : opts.depth), 0], pm: [0, 0, 0], v: [0, 0, 0],
@@ -442,7 +444,7 @@ const JM = (function () {
       else { const th = (i - NTENT + 0.5) * TAU / NARM; bodyPt(th, 0.07 * S.Ls, (tab(TAB.y0s, S.qm) + ORIGIN - 0.50) * S.Ls, out, o); }
     }
     function initChains() {
-      for (let i = 0; i < NCH; i++) { rootOf(i, root, i * 3); const n = chN(i), L = (i < NTENT ? 2.3 * S.ext : 2.1) * S.D / (n - 1); segL[i] = L;
+      for (let i = 0; i < NCH; i++) { rootOf(i, root, i * 3); const n = chN(i), L = (i < NTENT ? 2.8 * S.ext : 2.1) * S.D / (n - 1); segL[i] = L;
         for (let k = 0; k < CN; k++) { const o = (i * CN + k) * 3; X[o] = root[i * 3] - S.a[0] * L * k + (R() - 0.5) * 1e-3; X[o + 1] = root[i * 3 + 1] - S.a[1] * L * k; X[o + 2] = root[i * 3 + 2] - S.a[2] * L * k + (R() - 0.5) * 1e-3; Xp[o] = X[o]; Xp[o + 1] = X[o + 1]; Xp[o + 2] = X[o + 2]; } }
     }
     const KE = [0, 0], uw = [0, 0, 0];
@@ -462,19 +464,23 @@ const JM = (function () {
       out[0] = ux; out[1] = uy; out[2] = uz;
     }
     function stepChains(h) {
-      const bc = [0, 0, 0]; bodyPt(0, 0, (ORIGIN - 0.36) * S.Ls, bc, 0); const br = tab(TAB.rMax, S.qm) * S.Ls * 0.98, kd = 1 - Math.exp(-h / 0.16);
+      const bc = [0, 0, 0]; bodyPt(0, 0, (ORIGIN - 0.36) * S.Ls, bc, 0); const br = tab(TAB.rMax, S.qm) * S.Ls * 0.98, kdA = 1 - Math.exp(-h / 0.22), kdT = 1 - Math.exp(-h / 0.5);
       for (let i = 0; i < NCH; i++) {
-        const n = chN(i), tent = i < NTENT, want = (tent ? 2.3 * S.ext : 2.1) * S.D / (n - 1); segL[i] += (want - segL[i]) * (1 - Math.exp(-h / 2.5));
+        const n = chN(i), tent = i < NTENT, want = (tent ? 2.8 * S.ext : 2.1) * S.D / (n - 1); segL[i] += (want - segL[i]) * (1 - Math.exp(-h / 2.5));
         rootOf(i, root, i * 3); const o0 = i * CN * 3; X[o0] = root[i * 3]; X[o0 + 1] = root[i * 3 + 1]; X[o0 + 2] = root[i * 3 + 2];
         const sinkV = tent ? 0.0035 : 0.0022, th = tent ? (i + 0.5) * TAU / NTENT : (i - NTENT + 0.5) * TAU / NARM, cs = Math.cos(th), sn = Math.sin(th);
         for (let k = 1; k < n; k++) {
           const o = o0 + k * 3; let vx = (X[o] - Xp[o]) / h, vy = (X[o + 1] - Xp[o + 1]) / h, vz = (X[o + 2] - Xp[o + 2]) / h;
           ringVel(X[o], X[o + 1], X[o + 2], uw);
+          /* a thread does not follow every eddy: it feels the wake softened, and never faster than a gentle current */
+          { const lim = tent ? 0.012 : 0.02, g = tent ? 0.4 : 0.7, m = Math.hypot(uw[0], uw[1], uw[2]) * g, f = m > lim ? g * lim / m : g; uw[0] *= f; uw[1] *= f; uw[2] *= f; }
+          const kd = tent ? kdT : kdA;
           /* a little stiffness near the root holds the arms and tentacles to their own compass point */
           const st = (tent ? 0.012 : 0.02) * Math.exp(-k / (tent ? 3 : 5)), ox = (S.e1[0] * cs + S.e2[0] * sn) * (tent ? 0.5 : 0.25) - S.a[0], oy = (S.e1[1] * cs + S.e2[1] * sn) * (tent ? 0.5 : 0.25) - S.a[1], oz = (S.e1[2] * cs + S.e2[2] * sn) * (tent ? 0.5 : 0.25) - S.a[2];
           vx += (uw[0] + ox * st - vx) * kd; vy += (uw[1] - sinkV + oy * st - vy) * kd; vz += (uw[2] + oz * st - vz) * kd;
           Xp[o] = X[o]; Xp[o + 1] = X[o + 1]; Xp[o + 2] = X[o + 2]; X[o] += vx * h; X[o + 1] += vy * h; X[o + 2] += vz * h;
         }
+        { const b = tent ? 0.025 : 0.02; for (let k = 1; k < n - 1; k++) { const o = o0 + k * 3; for (let c = 0; c < 3; c++) X[o + c] += b * (0.5 * (X[o - 3 + c] + X[o + 3 + c]) - X[o + c]); } } /* bending stiffness: kinks ease out */
         for (let k = 1; k < n; k++) { /* follow the leader: each node keeps its distance from the one before */
           const o = o0 + k * 3, b = o - 3; let dx = X[o] - X[b], dy = X[o + 1] - X[b + 1], dz = X[o + 2] - X[b + 2]; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-9, f = segL[i] / d;
           X[o] = X[b] + dx * f; X[o + 1] = X[b + 1] + dy * f; X[o + 2] = X[b + 2] + dz * f;
@@ -552,6 +558,8 @@ const JM = (function () {
       if (S.T > 26.5) dv = Math.min(dv, -0.6 * sstep(26.5, 28.5, S.T));
       if (z < 3.5) dv = Math.min(dv, -sstep(3.5, 1.0, z));
       if (z > 480) dv = Math.max(dv, sstep(480, 520, z));
+      /* a setting: stay near the top and rise and fall gently, as animals met by divers in daylight do */
+      if (set.hold) dv = clamp(0.1 + (z - (4.8 + 1.4 * Math.sin(S.tm * TAU / 420))) / 1.5, -0.8, 0.8);
       S.dv = dv;
       S.wander += gauss() * Math.sqrt(Math.min(dte, 60)) * 0.045;
       const hz = Math.sqrt(Math.max(0, 1 - dv * dv)) * 0.9 + 0.1, d = S.drive; d[0] = Math.cos(S.wander) * hz; d[1] = dv; d[2] = Math.sin(S.wander) * hz;
@@ -731,9 +739,9 @@ float caust(vec2 x,float d){
 }
 vec2 waveGrad(vec2 x){vec2 g=vec2(0.);for(int i=0;i<6;i++){float fi=float(i);float an=fi*2.399+.6;float kk=3.2+2.1*fi;vec2 k=vec2(cos(an),sin(an))*kk;float a=.030/(1.+1.3*fi);g+=a*k*cos(dot(k,x)+uTime*(.55+.22*fi)*sqrt(kk)+fi*1.7);}
   g+=.035*vec2(cos(x.x*.7+uTime*.6),cos(x.y*.55+x.x*.2+uTime*.45));
-  for(int i=0;i<4;i++){float fi=float(i);float an=fi*1.9+2.2;float kk=19.+9.*fi;vec2 k=vec2(cos(an),sin(an))*kk;g+=(.055/kk)*k*cos(dot(k,x)+uTime*(1.6+.5*fi)+fi*4.1)*1.6;}return g;}
+  for(int i=0;i<4;i++){float fi=float(i);float an=fi*1.9+2.2;float kk=19.+9.*fi;vec2 k=vec2(cos(an),sin(an))*kk;g+=(.055/kk)*k*cos(dot(k,x)+uTime*(1.6+.5*fi)+fi*4.1)*.9;}return g;}
 float causticAt(vec3 p){float z=depthOf(p);vec2 uv=p.xz+uWxz+uSun.xz*(z/max(uSun.y,.3));float k=exp(-z/13.)*smoothstep(0.,1.2,z);return mix(1.,caust(uv,clamp(z*.3,.5,2.6)),k);}
-float shaft(vec2 x){float s=0.;for(int i=0;i<4;i++){float fi=float(i);float an=fi*2.1+.4;vec2 k=vec2(cos(an),sin(an))*(.55+.42*fi);s+=sin(dot(k,x)+uTime*(.22+.09*fi)+fi*2.3)/(1.+.35*fi);}return exp(.85*s)-1.25;}
+float shaft(vec2 x){float s=0.;for(int i=0;i<4;i++){float fi=float(i);float an=fi*2.1+.4;vec2 k=vec2(cos(an),sin(an))*(.8+.85*fi);s+=sin(dot(k,x)+uTime*(.25+.12*fi)+fi*2.3)/(1.+.3*fi);}return exp(1.05*s)-1.2;}
 vec3 inscatter(vec3 rd,float z,float tmax){vec3 k=max(uC-uKd*rd.y,vec3(.012));float mu=dot(rd,uSun);float ph=.30+uSunFrac*(hg(mu,.72)*1.6);
   vec3 L=uB*ph*Ed(z)*(1.-exp(-k*tmax))/k;
   L+=Ed(z)*uUp*pow(max(rd.y,0.),2.5)*(1.-exp(-tmax*.25));return L;}
@@ -743,7 +751,7 @@ vec3 lightGel(vec3 P,vec3 N,vec3 V,float thin){
   float z=depthOf(P);vec3 E=Ed(z);float cs=causticAt(P);
   float ndl=dot(N,uSun);float wrap=clamp((ndl+.75)/1.75,0.,1.);
   float back=pow(clamp(dot(V,-normalize(uSun+N*.35)),0.,1.),3.)*thin;
-  vec3 direct=E*uSunFrac*cs*(wrap*1.05+back*1.9);
+  vec3 direct=E*uSunFrac*cs*(wrap*1.05+back*3.2);
   float up=N.y*.5+.5;vec3 amb=E*(1.-.55*uSunFrac)*(.22+.78*up*up)*.62+E*.10;
   float dl=length(uCam-P);vec3 lamp=uLampC*(.35+.65*abs(dot(N,V)))/(1.+dl*dl*3.5);
   vec3 gd=uGlowP-P;vec3 glow=uGlowC/(1.+dot(gd,gd)*900.);
@@ -763,13 +771,13 @@ void main(){
   /* shafts: march a little way and ask how much focused sunlight reaches each point */
   float sh=uSunFrac*exp(-zc/26.);
   if(sh>.004){float acc=0.;float tEnd=min(tmax,22.);float j=ign(gl_FragCoord.xy+fract(uTime)*37.);
-    for(int i=0;i<14;i++){float t=tEnd*(float(i)+j)/14.;vec3 p=uCam+rd*t;float z=depthOf(p);vec2 uv=p.xz+uWxz+uSun.xz*(z/max(uSun.y,.3));
+    for(int i=0;i<22;i++){float t=tEnd*(float(i)+j)/22.;vec3 p=uCam+rd*t;float z=depthOf(p);vec2 uv=p.xz+uWxz+uSun.xz*(z/max(uSun.y,.3));
       acc+=shaft(uv)*exp(-.10*t)*exp(-.05*max(z-zc,0.));}
-    float mu=dot(rd,uSun);col+=Ed(zc)*sh*uB*(hg(mu,.55)*4.+.25)*acc*tEnd*.05;}
+    float mu=dot(rd,uSun);col+=Ed(zc)*sh*uB*(hg(mu,.6)*5.+.3)*acc*tEnd*.036;}
   col=max(col,vec3(0.));
   /* the underside of the surface: sky through Snell's window, a mirror of the deep outside it */
   if(rd.y>1e-3&&tS<400.){vec3 ps=uCam+rd*tS;vec2 g=waveGrad(ps.xz+uWxz)*smoothstep(260.,8.,tS);vec3 n=normalize(vec3(-g.x,1.,-g.y));
-    float ci=dot(rd,n);float s2=1.777*(1.-ci*ci);float tir=smoothstep(.86,1.02,s2);
+    float ci=dot(rd,n);float s2=1.777*(1.-ci*ci);float tir=smoothstep(.62,1.22,s2);
     vec3 rf=reflect(rd,-n);rf.y=-abs(rf.y);vec3 srf=inscatter(rf,.5,80.)*.6*tir;
     if(tir<1.){vec3 tr=refract(rd,-n,1.333);if(dot(tr,tr)<.5)tr=normalize(vec3(rd.x,.05,rd.z));float ct=max(tr.y,0.);float F=.0204+.9796*pow(1.-ct,5.);float sd=max(dot(tr,uSunAir),0.);
       vec3 sky=uSky*(.9+1.6*ct)+uSunC*(pow(sd,900.)*60.+pow(sd,40.)*.9+pow(sd,6.)*.12);srf+=sky*(1.-F)*1.777*(1.-tir);}
@@ -796,10 +804,15 @@ void main(){
   float grain=fbm(dp*34.);
   if(uSurf<.5){
     /* outer skin: clear jelly, pink towards the margin, with warts that carry stinging cells and light cells */
-    vec3 w=voro(dp*17.+3.);float r0=.20+.22*w.z;wart=smoothstep(r0,r0*.45,w.x)*smoothstep(.07,.2,s)*(.55+.45*w.z)*smoothstep(1.13,1.0,s);
-    float w2=smoothstep(.16,.04,voro(dp*46.).x)*.35*smoothstep(.2,.6,s);
-    alb=mix(vec3(.93,.80,.88),vec3(.96,.56,.74),smoothstep(.45,1.05,s));alb=mix(alb,vec3(.70,.16,.36),clamp(wart*.9+w2*.5,0.,1.));
-    dens=.085+.10*smoothstep(.6,1.05,s)+.9*wart+.25*w2+.10*grain*s+.22*smoothstep(1.0,1.1,s);
+    vec3 w=voro(dp*21.+3.);float r0=.22+.20*w.z;wart=smoothstep(r0,r0*.5,w.x)*smoothstep(.04,.14,s)*(.6+.4*w.z)*smoothstep(.98,.80,s);
+    /* towards the margin the warts draw out into streaks along each lappet */
+    vec3 wm=voro(vec2(s*5.5,th*10.186)+vec2(1.3,0.));float wst=smoothstep(.30,.12,wm.x)*smoothstep(.72,.88,s)*smoothstep(1.12,1.02,s);wart=max(wart,wst*.9);
+    float core=smoothstep(r0*.75,r0*.2,w.x)*smoothstep(.04,.14,s)*smoothstep(.98,.80,s);
+    float w2=smoothstep(.20,.05,voro(dp*58.).x)*.5*smoothstep(.12,.5,s);
+    float lap=smoothstep(.80,1.02,s);float bar=smoothstep(.25,.85,.5+.5*cos(th*32.))*lap;
+    alb=mix(vec3(.95,.70,.58),vec3(.95,.50,.66),smoothstep(.25,1.0,s));alb=mix(alb,vec3(.93,.38,.58),bar*.6);
+    alb=mix(alb,mix(vec3(.72,.20,.26),vec3(.58,.14,.36),w.z),clamp(wart*.95+w2*.55,0.,1.));alb=mix(alb,vec3(.36,.07,.16),core*.7);
+    dens=.085+.13*smoothstep(.5,1.05,s)+2.0*wart+1.2*core+.32*w2+.14*grain*s+.30*bar+.25*smoothstep(1.0,1.1,s);
     /* light: a wave from each touch, brightest in the warts */
     float I=0.;for(int i=0;i<4;i++){vec4 st=uStim[i];float d=length(dp-st.xy)*uLs;float wide=i==0?uStimW.x:i==1?uStimW.y:i==2?uStimW.z:uStimW.w;
       float a=kern(uTm-st.z-d/.22)*st.w;a*=mix(smoothstep(.022,.004,d),1.,wide);I+=a;}
@@ -815,18 +828,21 @@ void main(){
     float gband=smoothstep(.055,.0,abs(s-(.345+.032*sin(th*44.+sin(th*9.)*2.))))*smoothstep(-.05,.45,q4);
     float fil=smoothstep(.5,.9,vnoise(dp*80.))*stom*smoothstep(-.2,.6,q4);
     float mus=smoothstep(.40,.47,s)*smoothstep(.97,.90,s);float fib=.5+.5*sin(s*330.+grain*3.);
-    alb=mix(vec3(.94,.82,.90),vec3(.86,.30,.55),gband);alb=mix(alb,vec3(.95,.70,.74),stom*.6);
-    dens=.05+.05*mus*fib+1.5*gband+.22*stom+.5*fil+.5*septa*.4+.12*smoothstep(1.,1.1,s);
+    alb=mix(vec3(.96,.78,.80),vec3(.92,.34,.50),gband);alb=mix(alb,vec3(.98,.62,.50),stom*.75);alb=mix(alb,vec3(.80,.36,.44),septa*.7);
+    float rib=smoothstep(.3,.9,.5+.5*cos(th*32.))*smoothstep(.36,.5,s)*smoothstep(1.02,.9,s);alb=mix(alb,vec3(.95,.50,.62),rib*.5);
+    dens=.07+.10*mus*fib+1.7*gband+.55*stom+.6*fil+.45*septa+.22*rib+.14*smoothstep(1.,1.1,s);
     if(uLayer>.5&&uLayer<1.5){float f2=smoothstep(.2,.9,fib);xr=mix(vec3(.55,.10,.05),vec3(1.,.62,.15),vDyn.x)*mus*(.10+.95*vDyn.x)*(.15+.85*f2*f2);
       float rad=smoothstep(.6,1.,abs(sin(th*48.)))*smoothstep(.82,.95,s)*smoothstep(1.1,1.,s);xr+=vec3(.9,.75,.3)*rad*(.1+.8*vDyn.y);}
     if(uLayer>1.5&&uLayer<2.5){vec3 v2=voro(dp*13.+5.);float net=smoothstep(.05,.0,v2.y-v2.x)*smoothstep(.2,.3,s);xr=vec3(.25,.75,1.)*(net*(.16+1.5*vDyn.z)+.10*vDyn.z);}
     if(uLayer>2.5&&uLayer<3.5){float pou=smoothstep(.30,.34,s)*smoothstep(.98,.9,s)*(1.-septa);
       xr=vec3(1.,.62,.18)*(stom*(.15+1.5*uGut)*(.6+.4*vnoise(dp*30.+uTm*.5))+pou*(.05+1.25*vDyn.w)*(.75+.25*sin(s*40.-uTm*2.)))+vec3(.9,.3,.5)*gband*.25+vec3(.5,.7,1.)*septa*.3;}
   }
+  alb=pow(alb,vec3(1.55));
   float a=1.-exp(-dens*uDim/max(nv,.14));
   float thin=1.-.6*a;
   vec3 L=lightGel(vPos,N,V,thin);
-  vec3 col=alb*L*a+Ed(depthOf(vPos))*rim*.05*(1.-a);
+  vec3 col=alb*L*a+Ed(depthOf(vPos))*rim*.11*(1.-a);
+  {float zz=depthOf(vPos);vec3 H=normalize(uSun+V);float sp=pow(max(dot(N,H),0.),70.)*(.5+1.5*wart);col+=(Ed(zz)*uSunFrac*causticAt(vPos)*sp*.55+uLampC*pow(nv,48.)*.04)*(1.-uSurf);}
   float xa=uX;col*=mix(1.,.16,xa);a*=mix(1.,.42,xa);
   col+=xa*(vec3(.16,.34,.55)*rim*.55+xr)+emi;
   gl_FragColor=vec4(col*exp(-uC*length(vPos-uCam)),a);
@@ -843,23 +859,29 @@ void main(){
   vec3 V=normalize(uCam-vPos);vec3 N=normalize(vN);if(dot(N,V)<0.)N=-N;float nv=abs(dot(N,V));
   float u=vUv.x,v=vUv.y,av=abs(v);vec3 alb;float dens;vec3 xr=vec3(0.);vec3 emi=vec3(0.);
   if(uKind<.5){ /* oral arm: a folded, frilled curtain with a groove down the middle */
-    float sp=smoothstep(.62,.9,vnoise(vec2(u*90.,v*7.)+floor(uKind)));
-    float edge=smoothstep(.55,1.,av);float groove=smoothstep(.16,.0,av);
-    alb=mix(vec3(.96,.72,.84),vec3(.93,.40,.64),edge*.7+groove*.5);alb=mix(alb,vec3(.66,.16,.38),sp*.8);
-    dens=.07+.20*edge*edge+.22*groove+.7*sp+.08*vnoise(vec2(u*40.,v*3.));dens*=smoothstep(1.,.93,u)*.9+.1;
+    /* a firm spotted rod down the middle, a thin pleated frill either side */
+    float rod=smoothstep(.40,.24,av);float rr=sqrt(max(0.,1.-av*av/.16));
+    vec2 q=vec2(u*64.,v*5.)+3.;vec2 qi=floor(q),qf=fract(q);float d1=9.,idv=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y));vec2 r=g+hash22(qi+g)-qf;float d=dot(r,r);if(d<d1){d1=d;idv=hash21(qi+g+1.7);}}
+    float sp=smoothstep(.30+.12*idv,.10,sqrt(d1))*rod;
+    float edge=smoothstep(.34,.8,av);float groove=smoothstep(.10,.0,av);
+    float pleat=.5+.5*sin(u*430.+sin(u*31.)*4.+av*5.);float lip=smoothstep(.84,.97,av);
+    alb=mix(vec3(.96,.50,.66),vec3(.84,.50,.88),edge);alb=mix(alb,vec3(.98,.84,.97),lip*.55);alb*=mix(1.,.72+.28*rr,rod);
+    alb=mix(alb,mix(vec3(.50,.11,.24),vec3(.42,.12,.38),idv),sp*.9);
+    dens=.10+rod*(.75+.35*rr)+1.3*sp+edge*(.13+.26*pleat*pleat)+.45*lip+.15*groove+.06*vnoise(vec2(u*40.,v*3.));dens*=smoothstep(1.,.93,u)*.9+.1;
     if(uLayer>2.5&&uLayer<3.5)xr=vec3(1.,.62,.18)*groove*(.25+.4*sin(u*60.+uTm*3.)*.5+.3);
     if(uLayer>1.5&&uLayer<2.5)xr=vec3(.85,.42,1.)*(groove*.12+vSig.x*1.6);
     if(uLayer>4.5)xr=vec3(1.,.45,.2)*sp*.5;
     emi=uBio*vSig.y*(.06+1.1*sp+.25*edge);
   }else{ /* tentacle: a thin tube beaded with batteries of stinging cells */
     float bead=smoothstep(.42,.75,vnoise(vec2(u*120.,2.7)));float round=sqrt(max(0.,1.-v*v));
-    alb=mix(vec3(.93,.60,.74),vec3(.74,.20,.40),bead*.8);dens=(.42+.5*bead)*round*round;nv=mix(.45,1.,round);
+    alb=mix(vec3(.97,.80,.86),vec3(.84,.36,.52),bead*.8);dens=(.34+.55*bead)*round*round;nv=mix(.45,1.,round);
     if(uLayer>1.5&&uLayer<2.5)xr=vec3(.85,.42,1.)*(.10+vSig.x*2.6)*round;
     if(uLayer>4.5)xr=vec3(1.,.45,.2)*bead*round*.9;
     if(uLayer>2.5&&uLayer<3.5)xr=vec3(1.,.62,.18)*.06*round;
     emi=uBio*vSig.y*(.08+.9*bead)*round;
   }
-  float a=1.-exp(-dens/max(nv,.2));
+  alb=pow(alb,vec3(1.55));
+  float a=1.-exp(-dens*1.7/max(nv,.2));
   vec3 col=alb*lightGel(vPos,N,V,1.-.5*a)*a;
   col*=mix(1.,.16,uX);a*=mix(1.,.5,uX);col+=uX*(xr+vec3(.16,.34,.55)*pow(1.-nv,2.)*.25)+emi;
   gl_FragColor=vec4(col*exp(-uC*length(vPos-uCam)),a);
@@ -945,7 +967,7 @@ const GFX = (function () {
     uWxz: { value: new T3.Vector2() }
   };
   const mat = (vs, fs, extra, opt) => new T3.ShaderMaterial(Object.assign({ vertexShader: vs, fragmentShader: fs, uniforms: Object.assign({}, U, extra || {}) }, opt || {}));
-  const view = { az: 0.6, pol: 1.38, dist: 0.46, taz: 0.6, tpol: 1.38, tdist: 0.46, idle: 0, auto: true };
+  const view = { az: 0.6, pol: 1.78, dist: 0.5, taz: 0.6, tpol: 1.78, tdist: 0.5, idle: 0, auto: true };
   const foc = [0, 0, 0], st = { layer: 0, x: 0, lamp: 1, lampOn: true, expo: 1, A: 0, q: 1, labels: false, glow: 0, off: [0, 0] };
   let dome, bell = {}, armMesh, tentMesh, manub, snow, trPts, preyPts, bolPts, rhoPts, ringLines = [];
   let post = null;
@@ -1053,7 +1075,7 @@ const GFX = (function () {
           const bx = ty * nz - tz * ny, by = tz * nx - tx * nz, bz = tx * ny - ty * nx;
           const w = D * (0.035 + 0.13 * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.06 + 0.03)), 0.7)) * (1 - 0.4 * u);
           chainSignals(JM.NTENT + a, u, 2.1 * D, sg);
-          for (let j = 0; j < NVA; j++) { const v = j / (NVA - 1) * 2 - 1, av = Math.abs(v), A = w * 0.30 * av * av, ph = u * TAU * 9 * (1 + 0.12 * Math.sin(u * 9 + a)) - tm * 0.9 + (v > 0 ? 0 : 2.1) + a * 1.7, sp = Math.sin(ph) + 0.35 * Math.sin(2.7 * ph + a), cp = Math.cos(ph), s2 = Math.sin(2 * ph + 1);
+          for (let j = 0; j < NVA; j++) { const v = j / (NVA - 1) * 2 - 1, av = Math.abs(v), A = w * 0.40 * av * Math.sqrt(av), ph = u * TAU * 6.5 * (1 + 0.12 * Math.sin(u * 9 + a)) - tm * 0.9 + (v > 0 ? 0 : 2.1) + a * 1.7, sp = Math.sin(ph) + 0.35 * Math.sin(2.7 * ph + a), cp = Math.cos(ph), s2 = Math.sin(2 * ph + 1);
             const fb = v * w * 0.8 + A * 0.25 * s2, fn = (av * av - 0.3) * w * 0.55 + A * sp, ft = A * 0.3 * cp, o = ((a * NUA + i) * NVA + j) * 3;
             pos[o] = cl[i * 3] + bx * fb + nx * fn + tx * ft; pos[o + 1] = cl[i * 3 + 1] + by * fb + ny * fn + ty * ft; pos[o + 2] = cl[i * 3 + 2] + bz * fb + nz * fn + tz * ft;
             const o2 = ((a * NUA + i) * NVA + j) * 2; sig[o2] = sg[0]; sig[o2 + 1] = sg[1]; }
@@ -1065,10 +1087,10 @@ const GFX = (function () {
       }
       armMesh.geometry.attributes.position.needsUpdate = true; armMesh.geometry.attributes.normal.needsUpdate = true; armMesh.geometry.attributes.aSig.needsUpdate = true; }
     { const pos = tentMesh.geometry.attributes.position.array, nor = tentMesh.geometry.attributes.normal.array, sig = tentMesh.geometry.attributes.aSig.array, pxw = 2 * Math.tan(camera.fov * Math.PI / 360) / canvas.height;
-      for (let a = 0; a < JM.NTENT; a++) { sampleChain(a, JM.TN, NUT); const len = 2.3 * S.ext * D;
+      for (let a = 0; a < JM.NTENT; a++) { sampleChain(a, JM.TN, NUT); const len = 2.8 * S.ext * D;
         for (let i = 0; i < NUT; i++) { const u = i / (NUT - 1), i0 = Math.max(0, i - 1), i1 = Math.min(NUT - 1, i + 1); const tx = cl[i1 * 3] - cl[i0 * 3], ty = cl[i1 * 3 + 1] - cl[i0 * 3 + 1], tz = cl[i1 * 3 + 2] - cl[i0 * 3 + 2];
           const vx = camPos.x - cl[i * 3], vy = camPos.y - cl[i * 3 + 1], vz = camPos.z - cl[i * 3 + 2], dist = Math.hypot(vx, vy, vz); let sx = ty * vz - tz * vy, sy = tz * vx - tx * vz, sz = tx * vy - ty * vx; const l = Math.hypot(sx, sy, sz) || 1;
-          const w = Math.max(D * (0.0075 * (1 - 0.65 * u) + 0.0015) / (0.45 + 0.55 * S.ext), dist * pxw * 0.9) / l; sx *= w; sy *= w; sz *= w;
+          const w = Math.max(D * (0.0052 * (1 - 0.7 * u) + 0.0011) / (0.45 + 0.55 * S.ext), dist * pxw * 0.9) / l; sx *= w; sy *= w; sz *= w;
           chainSignals(a, u, len, sg);
           for (let j = 0; j < 2; j++) { const o = ((a * NUT + i) * 2 + j) * 3, sgn = j ? 1 : -1; pos[o] = cl[i * 3] + sx * sgn; pos[o + 1] = cl[i * 3 + 1] + sy * sgn; pos[o + 2] = cl[i * 3 + 2] + sz * sgn; nor[o] = vx / dist; nor[o + 1] = vy / dist; nor[o + 2] = vz / dist; const o2 = ((a * NUT + i) * 2 + j) * 2; sig[o2] = sg[0]; sig[o2 + 1] = sg[1]; } } }
       tentMesh.geometry.attributes.position.needsUpdate = true; tentMesh.geometry.attributes.normal.needsUpdate = true; tentMesh.geometry.attributes.aSig.needsUpdate = true; }
@@ -1154,13 +1176,13 @@ const GFX = (function () {
     const lux0 = S.lux0, Eamb = Math.max(1e-12, JM.lightAt(zc, lux0, turb)), A = 0.95 * Math.pow(Eamb / (Eamb + 25), 0.2), expo = A / Eamb; st.expo = st.ready ? st.expo * Math.pow(expo / st.expo, 1 - Math.exp(-dt / 0.6)) : expo; st.ready = true; st.A = A;
     const e = lux0 * st.expo, tr = Math.exp(-P.Kd[0] * turb * zc), tgn = Math.exp(-P.Kd[1] * turb * zc), tb = Math.exp(-P.Kd[2] * turb * zc), mx = Math.max(tr, tgn, tb, 1e-30);
     /* the eye half-adapts to the colour of the light as well as to its strength */
-    let wr = Math.min(9, Math.pow(Math.max(tr / mx, 1e-9), -0.5)), wg = Math.min(9, Math.pow(Math.max(tgn / mx, 1e-9), -0.5)), wb = Math.pow(tb / mx, -0.5); const nrm = (0.25 * tr + 0.45 * tgn + 0.3 * tb) / (0.25 * tr * wr + 0.45 * tgn * wg + 0.3 * tb * wb);
+    const wbx = -0.5 + 0.1 * sstep(0.5, 0.9, A); let wr = Math.min(9, Math.pow(Math.max(tr / mx, 1e-9), wbx)), wg = Math.min(9, Math.pow(Math.max(tgn / mx, 1e-9), wbx)), wb = Math.pow(tb / mx, wbx); const nrm = (0.25 * tr + 0.45 * tgn + 0.3 * tb) / (0.25 * tr * wr + 0.45 * tgn * wg + 0.3 * tb * wb);
     U.uE0.value.set(e * wr * nrm, e * wg * nrm, e * wb * nrm); U.uKd.value.set(P.Kd[0] * turb, P.Kd[1] * turb, P.Kd[2] * turb); U.uC.value.set(P.Kd[0] * turb * 1.6 + 0.03 * turb, P.Kd[1] * turb * 1.6 + 0.03 * turb, P.Kd[2] * turb * 1.6 + 0.03 * turb);
     const el = S.sunEl, day = el > 0, alt = day ? el : -el, az = S.sunAz + (day ? 0 : Math.PI), ch = Math.cos(alt), hx = ch * Math.sin(az), hz = ch * Math.cos(az);
     U.uSunAir.value.set(hx, Math.sin(alt), hz); const wx = hx / 1.333, wz = hz / 1.333; U.uSun.value.set(wx, Math.sqrt(Math.max(0.05, 1 - wx * wx - wz * wz)), wz).normalize();
     const sl = JM.surfaceLux(el, J.set.moon), frac = day ? 0.8 * sstep(0, 0.24, alt) * sl.sun / sl.total : 0.6 * sstep(0, 0.24, alt) * (sl.night - 0.0015) / sl.total; U.uSunFrac.value = frac;
     const dusk = 1 - sstep(0, 0.3, Math.abs(el)); U.uSky.value.set(e * 0.30 * (0.62 + 0.5 * dusk), e * 0.30 * (0.78 + 0.05 * dusk), e * 0.30 * (1.0 - 0.25 * dusk)); const sc = e * frac * (day ? 1 : 0.5); U.uSunC.value.set(sc * (1 + 0.3 * dusk), sc * (0.95 - 0.2 * dusk), sc * (0.85 - 0.4 * dusk));
-    st.lamp += ((st.lampOn ? 1 : 0) - st.lamp) * (1 - Math.exp(-dt / 0.35)); const lamp = st.lamp * 0.62 * (1 - 0.75 * sstep(0.45, 0.92, A)); U.uLampC.value.set(lamp, lamp * 0.97, lamp * 0.9);
+    st.lamp += ((st.lampOn ? 1 : 0) - st.lamp) * (1 - Math.exp(-dt / 0.35)); const lamp = st.lamp * (0.62 + 0.22 * sstep(0.45, 0.92, A));   /* by day the lamp is a diver's strobe: it has to beat the blue */ U.uLampC.value.set(lamp, lamp * 0.97, lamp * 0.9);
     const bio = clamp(1.6 * st.expo, 0, 2.4); U.uBio.value.set(0.10 * bio, 0.50 * bio, 1.0 * bio);
     let g = 0; for (const s of S.stims) g += s.amp * kern(S.tm - s.t0 - 0.15); st.glow = g; U.uGlowP.value.set(S.pm[0] - foc[0], S.pm[1] - foc[1], S.pm[2] - foc[2]); U.uGlowC.value.set(0.03 * bio * g, 0.15 * bio * g, 0.3 * bio * g);
     U.uTime.value = time; U.uTm.value = S.tm; U.uDepth0.value = depth0; U.uCam.value.copy(cp); U.uLayer.value = st.layer; U.uX.value = st.x;
@@ -1201,11 +1223,13 @@ const GFX = (function () {
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const C = { s1: css('--s1'), s2: css('--s2'), s3: css('--s3'), s4: css('--s4'), s5: css('--s5'), s6: css('--s6'), t1: '#e9f0f6', t2: '#9db0c2', t3: '#6f8498', grid: 'rgba(150,190,225,.13)', axis: 'rgba(150,190,225,.3)' };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let jelly = JM.make({ seed: (Date.now() % 9973) + 1, hour: window.HOUR === undefined ? 20.6 : window.HOUR, depth: window.DEPTH === undefined ? 11 : window.DEPTH });
-  for (let i = 0; i < 480; i++) jelly.step(1 / 60, 1);   /* a few beats before the curtain goes up */
+  let jelly = JM.make({ seed: (Date.now() % 9973) + 1, hour: window.HOUR === undefined ? 15.4 : window.HOUR, depth: window.DEPTH === undefined ? 4.6 : window.DEPTH });
+  jelly.set.hold = window.HOLD === undefined ? true : !!window.HOLD;
+  for (let i = 0; i < 2400; i++) jelly.step(1 / 60, 1);   /* a few beats before the curtain goes up */
   let S = jelly.S; window.JM = JM; window.jelly = jelly;
   const cv = $('gl');
   try { GFX.init(cv, jelly); } catch (e) { $('nogl').style.display = 'grid'; console.error(e); return; }
+  GFX.view.az = GFX.view.taz = jelly.S.sunAz + Math.PI + 0.3;   /* begin facing the sun, with the animal against the light */
   window.GFX = GFX; if (reduce) GFX.view.auto = false;
 
   /* ---- state ---- */
@@ -1438,6 +1462,8 @@ const GFX = (function () {
   const sliders = [['temp', 'dT', v => (P.Tsurf + v).toFixed(1) + ' °C'], ['sal', 'dS', v => (P.sal + v).toFixed(1)], ['prey', 'prey', v => '×' + v.toFixed(2)], ['turb', 'turb', v => '×' + v.toFixed(2)], ['moon', 'moon', v => v < 0.08 ? 'new' : v > 0.92 ? 'full' : (v * 100).toFixed(0) + ' %']];
   function syncSliders() { for (const [id, key, f] of sliders) { const el = $('s-' + id); el.value = jelly.set[key]; $('so-' + id).textContent = f(+el.value); } }
   for (const [id, key, f] of sliders) $('s-' + id).addEventListener('input', e => { jelly.set[key] = +e.target.value; $('so-' + id).textContent = f(+e.target.value); fieldAt = -1e9; });
+  function syncHold() { const b = $('b-hold'); b.setAttribute('aria-pressed', String(jelly.set.hold)); b.textContent = jelly.set.hold ? 'Staying near the surface' : 'Following the light down by day'; }
+  $('b-hold').addEventListener('click', () => { jelly.set.hold = !jelly.set.hold; syncHold(); fieldAt = -1e9; }); syncHold();
   $('b-reset').addEventListener('click', () => { Object.assign(jelly.set, { dT: 0, dS: 0, prey: 1, turb: 1, moon: 0.85 }); syncSliders(); fieldAt = -1e9; });
   $('b-new').addEventListener('click', () => { const keep = Object.assign({}, jelly.set); jelly = JM.make({ seed: (Date.now() % 9973) + 1, hour: S.hour, depth: 12 }); Object.assign(jelly.set, keep); S = jelly.S; window.jelly = jelly; GFX.setJelly(jelly); resetLogs(); fieldAt = -1e9; say('new', 'A new medusa, seven centimetres across.', 1); });
   addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey) return; if (e.key >= '1' && e.key <= '6') setLayer(+e.key - 1); else if (e.key === ' ') { e.preventDefault(); setPaused(!paused); } else if (e.key === 'Escape') { if (about) about.classList.remove('on'); $('sea').classList.remove('on'); $('b-sea').setAttribute('aria-pressed', 'false'); } });

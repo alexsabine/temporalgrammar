@@ -4,11 +4,13 @@
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const C = { s1: css('--s1'), s2: css('--s2'), s3: css('--s3'), s4: css('--s4'), s5: css('--s5'), s6: css('--s6'), t1: '#e9f0f6', t2: '#9db0c2', t3: '#6f8498', grid: 'rgba(150,190,225,.13)', axis: 'rgba(150,190,225,.3)' };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let jelly = JM.make({ seed: (Date.now() % 9973) + 1, hour: window.HOUR === undefined ? 20.6 : window.HOUR, depth: window.DEPTH === undefined ? 11 : window.DEPTH });
-  for (let i = 0; i < 480; i++) jelly.step(1 / 60, 1);   /* a few beats before the curtain goes up */
+  let jelly = JM.make({ seed: (Date.now() % 9973) + 1, hour: window.HOUR === undefined ? 15.4 : window.HOUR, depth: window.DEPTH === undefined ? 4.6 : window.DEPTH });
+  jelly.set.hold = window.HOLD === undefined ? true : !!window.HOLD;
+  for (let i = 0; i < 2400; i++) jelly.step(1 / 60, 1);   /* a few beats before the curtain goes up */
   let S = jelly.S; window.JM = JM; window.jelly = jelly;
   const cv = $('gl');
   try { GFX.init(cv, jelly); } catch (e) { $('nogl').style.display = 'grid'; console.error(e); return; }
+  GFX.view.az = GFX.view.taz = jelly.S.sunAz + Math.PI + 0.3;   /* begin facing the sun, with the animal against the light */
   window.GFX = GFX; if (reduce) GFX.view.auto = false;
 
   /* ---- state ---- */
@@ -241,6 +243,8 @@
   const sliders = [['temp', 'dT', v => (P.Tsurf + v).toFixed(1) + ' °C'], ['sal', 'dS', v => (P.sal + v).toFixed(1)], ['prey', 'prey', v => '×' + v.toFixed(2)], ['turb', 'turb', v => '×' + v.toFixed(2)], ['moon', 'moon', v => v < 0.08 ? 'new' : v > 0.92 ? 'full' : (v * 100).toFixed(0) + ' %']];
   function syncSliders() { for (const [id, key, f] of sliders) { const el = $('s-' + id); el.value = jelly.set[key]; $('so-' + id).textContent = f(+el.value); } }
   for (const [id, key, f] of sliders) $('s-' + id).addEventListener('input', e => { jelly.set[key] = +e.target.value; $('so-' + id).textContent = f(+e.target.value); fieldAt = -1e9; });
+  function syncHold() { const b = $('b-hold'); b.setAttribute('aria-pressed', String(jelly.set.hold)); b.textContent = jelly.set.hold ? 'Staying near the surface' : 'Following the light down by day'; }
+  $('b-hold').addEventListener('click', () => { jelly.set.hold = !jelly.set.hold; syncHold(); fieldAt = -1e9; }); syncHold();
   $('b-reset').addEventListener('click', () => { Object.assign(jelly.set, { dT: 0, dS: 0, prey: 1, turb: 1, moon: 0.85 }); syncSliders(); fieldAt = -1e9; });
   $('b-new').addEventListener('click', () => { const keep = Object.assign({}, jelly.set); jelly = JM.make({ seed: (Date.now() % 9973) + 1, hour: S.hour, depth: 12 }); Object.assign(jelly.set, keep); S = jelly.S; window.jelly = jelly; GFX.setJelly(jelly); resetLogs(); fieldAt = -1e9; say('new', 'A new medusa, seven centimetres across.', 1); });
   addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey) return; if (e.key >= '1' && e.key <= '6') setLayer(+e.key - 1); else if (e.key === ' ') { e.preventDefault(); setPaused(!paused); } else if (e.key === 'Escape') { if (about) about.classList.remove('on'); $('sea').classList.remove('on'); $('b-sea').setAttribute('aria-pressed', 'false'); } });
