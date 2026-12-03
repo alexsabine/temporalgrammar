@@ -13,7 +13,7 @@ const GFX = (function () {
   const view = { az: 0.6, pol: 1.78, dist: 0.5, taz: 0.6, tpol: 1.78, tdist: 0.5, idle: 0, auto: true };
   const foc = [0, 0, 0], st = { layer: 0, x: 0, lamp: 1, lampOn: true, expo: 1, A: 0, q: 1, labels: false, glow: 0, off: [0, 0] };
   let dome, bell = {}, armMesh, tentMesh, manub, snow, trPts, preyPts, bolPts, rhoPts, ringLines = [];
-  let post = null;
+  let post = null, fo = foc, main = null; const mates = [];
 
   function init(cv, jelly) {
     canvas = cv; J = jelly; S = J.S; small = Math.min(innerWidth, innerHeight) < 620;
@@ -22,10 +22,14 @@ const GFX = (function () {
     renderer.autoClear = false; renderer.sortObjects = true;
     scene = new T3.Scene(); camera = new T3.PerspectiveCamera(38, 1, 0.01, 900);
     dome = new T3.Mesh(new T3.SphereGeometry(400, 48, 32), mat(DOME_VS, DOME_FS, null, { side: T3.BackSide, depthWrite: false, depthTest: false })); dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
-    buildBell(); buildChains(); buildPoints(); buildRings(); buildPost(); resize();
+    buildBell(); buildChains(); main = { J, bell, armMesh, tentMesh, manub, fo: foc }; buildPoints(); buildRings(); buildPost(); resize();
     for (let k = 0; k < 3; k++) foc[k] = S.pm[k] - S.a[k] * 0.6 * S.D;
   }
-  function setJelly(jelly) { J = jelly; S = J.S; for (let k = 0; k < 3; k++) foc[k] = S.pm[k] - S.a[k] * 0.6 * S.D; }
+  function use(b) { J = b.J; S = J.S; bell = b.bell; armMesh = b.armMesh; tentMesh = b.tentMesh; manub = b.manub; fo = b.fo; }
+  /* company: each extra animal has its own model and its own meshes */
+  function addMate(jelly) { const b = { J: jelly, fo: [0, 0, 0] }; J = jelly; S = J.S; bell = {}; buildBell(); buildChains(); b.bell = bell; b.armMesh = armMesh; b.tentMesh = tentMesh; b.manub = manub; mates.push(b); use(main); }
+  function clearMates() { for (const b of mates) for (const m of [...b.bell.m, b.manub, b.armMesh, b.tentMesh]) { scene.remove(m); m.material.dispose(); } for (const b of mates) { b.bell.gEx.dispose(); b.bell.gSub.dispose(); b.manub.geometry.dispose(); b.armMesh.geometry.dispose(); b.tentMesh.geometry.dispose(); } mates.length = 0; }
+  function setJelly(jelly) { main.J = jelly; J = jelly; S = J.S; for (let k = 0; k < 3; k++) foc[k] = S.pm[k] - S.a[k] * 0.6 * S.D; }
 
   /* ---- bell ---- */
   const col = JM.mkCol(), qs = new Float32Array(JM.NPF);
@@ -36,7 +40,7 @@ const GFX = (function () {
     bell.gEx = mk(); bell.gSub = mk();
     const stim = [], dnn = []; for (let i = 0; i < 4; i++) { stim.push(new T3.Vector4(0, 0, -99, 0)); dnn.push(new T3.Vector4(0, 0, -99, 0)); }
     bell.shared = { uLs: { value: 0.05 }, uGut: { value: 0 }, uCharge: { value: 1 }, uStim: { value: stim }, uStimW: { value: new T3.Vector4() }, uDnn: { value: dnn } };
-    const m = (surf, side, order) => { const mm = mat(BELL_VS, BELL_FS, Object.assign({ uSurf: { value: surf }, uFlip: { value: side === T3.BackSide ? -1 : 1 }, uDim: { value: 1 } }, bell.shared), { side, transparent: true, premultipliedAlpha: true, depthWrite: false }); const me = new T3.Mesh(surf ? bell.gSub : bell.gEx, mm); me.renderOrder = order; me.frustumCulled = false; me.matrixAutoUpdate = false; scene.add(me); return me; };
+    const m = (surf, side, order) => { const mm = mat(BELL_VS, BELL_FS, Object.assign({ uSurf: { value: surf }, uFlip: { value: side === T3.BackSide ? -1 : 1 }, uDim: { value: 1 } }, bell.shared), { side, transparent: true, premultipliedAlpha: true, depthWrite: false }); const me = new T3.Mesh(surf ? bell.gSub : bell.gEx, mm); me.renderOrder = order; me.userData.o = order; me.frustumCulled = false; me.matrixAutoUpdate = false; scene.add(me); return me; };
     bell.m = [m(0, T3.BackSide, 0), m(1, T3.BackSide, 1), m(1, T3.FrontSide, 3), m(0, T3.FrontSide, 4)];
     /* manubrium: the short throat the four arms hang from */
     { const g = new T3.CylinderGeometry(0.13, 0.085, 0.5, 20, 6, true); g.translate(0, -0.25, 0); const a = g.attributes.position, uv = new Float32Array(a.count * 2), dy = new Float32Array(a.count * 4);
@@ -69,7 +73,7 @@ const GFX = (function () {
     }
     for (const g of [bell.gEx, bell.gSub]) { g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true; g.attributes.aUv.needsUpdate = true; g.attributes.aDyn.needsUpdate = true; }
     const a = S.a, e1 = S.e1, e2 = S.e2;
-    bm.set(e2[0], a[0], e1[0], S.pm[0] - foc[0], e2[1], a[1], e1[1], S.pm[1] - foc[1], e2[2], a[2], e1[2], S.pm[2] - foc[2], 0, 0, 0, 1);
+    bm.set(e2[0], a[0], e1[0], S.pm[0] - fo[0], e2[1], a[1], e1[1], S.pm[1] - fo[1], e2[2], a[2], e1[2], S.pm[2] - fo[2], 0, 0, 0, 1);
     for (const m of bell.m) { m.matrix.copy(bm); m.matrixWorld.copy(bm); }
     const y0 = (JM.tab(JM.TAB.y0s, S.qm) + JM.ORIGIN) * Ls; manub.matrix.copy(bm).multiply(new T3.Matrix4().makeTranslation(0, y0, 0)).multiply(new T3.Matrix4().makeScale(Ls, Ls, Ls)); manub.matrixWorld.copy(manub.matrix);
     bell.shared.uLs.value = Ls; bell.shared.uGut.value = clamp(S.G / J.gutMax(), 0, 1); bell.shared.uCharge.value = S.lum * S.lumGate;
@@ -86,7 +90,7 @@ const GFX = (function () {
     const X = J.X, o0 = c * JM.CN * 3;
     for (let i = 0; i < NU; i++) { const x = i / (NU - 1) * (n - 1), k = Math.min(n - 2, x | 0), f = x - k, a = Math.max(0, k - 1), b = k, d = k + 1, e = Math.min(n - 1, k + 2);
       for (let m = 0; m < 3; m++) { const p0 = X[o0 + a * 3 + m], p1 = X[o0 + b * 3 + m], p2 = X[o0 + d * 3 + m], p3 = X[o0 + e * 3 + m];
-        cl[i * 3 + m] = 0.5 * ((2 * p1) + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f * f * f) - foc[m]; } }
+        cl[i * 3 + m] = 0.5 * ((2 * p1) + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f * f * f) - fo[m]; } }
   }
   function buildChains() {
     { const nv = JM.NARM * NUA * NVA, idx = [], uv = new Float32Array(nv * 2);
@@ -143,10 +147,10 @@ const GFX = (function () {
   function mkPts(n, mode, order, blend) {
     const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aA', new T3.BufferAttribute(new Float32Array(n * 4), 4));
     const p = new T3.Points(g, mat(PT_VS, PT_FS, { uPx: { value: 800 }, uBox: { value: 5 }, uSnowT: { value: 0 }, uMode: { value: mode }, uFocus: { value: 0.5 }, uOff: { value: new T3.Vector3() } }, { transparent: true, premultipliedAlpha: true, depthWrite: false, depthTest: false, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor, blendSrcAlpha: T3.OneFactor, blendDstAlpha: T3.OneMinusSrcAlphaFactor }));
-    p.frustumCulled = false; p.renderOrder = order; scene.add(p); return p;
+    p.frustumCulled = false; p.renderOrder = 1000 + order; scene.add(p); return p;
   }
   function buildPoints() {
-    const R = JM.rng32(11), N = small ? 3000 : 6500; snow = mkPts(N, 0, -5);
+    const R = JM.rng32(11), N = small ? 3000 : 6500; snow = mkPts(N, 0, -5); snow.renderOrder = -5;
     { const p = snow.geometry.attributes.position.array, a = snow.geometry.attributes.aA.array; for (let i = 0; i < N; i++) { p[i * 3] = R(); p[i * 3 + 1] = R(); p[i * 3 + 2] = R(); a[i * 4] = R(); a[i * 4 + 1] = R(); a[i * 4 + 2] = R(); a[i * 4 + 3] = R(); } }
     trPts = mkPts(J.tr.n, 1, 6); { const a = trPts.geometry.attributes.aA.array; for (let i = 0; i < J.tr.n; i++) { a[i * 4 + 2] = R(); a[i * 4 + 3] = R(); } }
     preyPts = mkPts(J.prey.n, 2, 6); { const a = preyPts.geometry.attributes.aA.array; for (let i = 0; i < J.prey.n; i++) a[i * 4] = R(); }
@@ -165,9 +169,9 @@ const GFX = (function () {
   let flow;
   function buildRings() {
     { const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(new Float32Array(J.tr.n * 6), 3)); g.setAttribute('aK', new T3.BufferAttribute(new Float32Array(J.tr.n * 2), 1));
-      flow = new T3.LineSegments(g, new T3.ShaderMaterial({ vertexShader: LINE_VS, fragmentShader: LINE_FS, uniforms: { uCol: { value: new T3.Vector3(0.45, 0.9, 1.0) }, uA: { value: 0 } }, transparent: true, depthWrite: false, depthTest: false, blending: T3.AdditiveBlending })); flow.frustumCulled = false; flow.renderOrder = 8; flow.visible = false; scene.add(flow); }
+      flow = new T3.LineSegments(g, new T3.ShaderMaterial({ vertexShader: LINE_VS, fragmentShader: LINE_FS, uniforms: { uCol: { value: new T3.Vector3(0.45, 0.9, 1.0) }, uA: { value: 0 } }, transparent: true, depthWrite: false, depthTest: false, blending: T3.AdditiveBlending })); flow.frustumCulled = false; flow.renderOrder = 1008; flow.visible = false; scene.add(flow); }
     for (let i = 0; i < 9; i++) { const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(new Float32Array(97 * 3), 3)); const k = new Float32Array(97); for (let j = 0; j < 97; j++) k[j] = 0.5 + 0.5 * Math.sin(j / 96 * TAU * 6); g.setAttribute('aK', new T3.BufferAttribute(k, 1));
-      const l = new T3.Line(g, new T3.ShaderMaterial({ vertexShader: LINE_VS, fragmentShader: LINE_FS, uniforms: { uCol: { value: new T3.Vector3() }, uA: { value: 0 } }, transparent: true, depthWrite: false, depthTest: false, blending: T3.AdditiveBlending })); l.frustumCulled = false; l.renderOrder = 8; l.visible = false; scene.add(l); ringLines.push(l); }
+      const l = new T3.Line(g, new T3.ShaderMaterial({ vertexShader: LINE_VS, fragmentShader: LINE_FS, uniforms: { uCol: { value: new T3.Vector3() }, uA: { value: 0 } }, transparent: true, depthWrite: false, depthTest: false, blending: T3.AdditiveBlending })); l.frustumCulled = false; l.renderOrder = 1008; l.visible = false; scene.add(l); ringLines.push(l); }
   }
   function updateRings() {
     const on = st.x > 0.02 && Math.round(st.layer) === 4;
@@ -232,9 +236,13 @@ const GFX = (function () {
     const wxz = v => ((v % 628.318) + 628.318) % 628.318; U.uWxz.value.set(wxz(S.p[0] - (S.pm[0] - foc[0])), wxz(S.p[2] - (S.pm[2] - foc[2])));
     dome.position.copy(cp);
     updateBell(); updateChains(cp); updatePoints(); updateRings();
-    /* which side of the bell the camera is on decides whether the arms are drawn before or after it */
-    const below = (cp.x - (S.pm[0] - foc[0])) * S.a[0] + (cp.y - (S.pm[1] - foc[1])) * S.a[1] + (cp.z - (S.pm[2] - foc[2])) * S.a[2] < (JM.tab(JM.TAB.yM, S.qm) + JM.ORIGIN) * S.Ls;
-    armMesh.renderOrder = below ? 5 : 2.5; tentMesh.renderOrder = below ? 5.5 : 2.6;
+    /* every animal: far ones first; and which side of each bell the camera is on decides whether its arms are drawn before or after it */
+    const all = [main, ...mates];
+    for (const b of all) { if (b !== main) { use(b); for (let m = 0; m < 3; m++) b.fo[m] = foc[m] - J.off[m]; updateBell(); updateChains(cp); }
+      const s = b.J.S, f = b.fo, dx = cp.x - (s.pm[0] - f[0]), dy = cp.y - (s.pm[1] - f[1]), dz = cp.z - (s.pm[2] - f[2]); b.d2 = dx * dx + dy * dy + dz * dz;
+      b.below = dx * s.a[0] + dy * s.a[1] + dz * s.a[2] < (JM.tab(JM.TAB.yM, s.qm) + JM.ORIGIN) * s.Ls; }
+    use(main); all.sort((p, q) => q.d2 - p.d2);
+    for (let i = 0; i < all.length; i++) { const b = all[i], o = i * 10; for (const m of b.bell.m) m.renderOrder = o + m.userData.o; b.manub.renderOrder = o + 2; b.armMesh.renderOrder = o + (b.below ? 5 : 2.5); b.tentMesh.renderOrder = o + (b.below ? 5.5 : 2.6); }
     const px = H / (2 * Math.tan(camera.fov * Math.PI / 360));
     for (const p of [snow, trPts, preyPts, bolPts, rhoPts]) { p.material.uniforms.uPx.value = px; p.material.uniforms.uFocus.value = view.dist; }
     const B = snow.material.uniforms.uBox.value, md = v => ((v % B) + B) % B; snow.material.uniforms.uOff.value.set(md(foc[0]), md(foc[1]), md(foc[2])); snow.material.uniforms.uSnowT.value = (S.tm * 0.0009) % (B * 64);
@@ -258,5 +266,5 @@ const GFX = (function () {
     const along = (hx * S.a[0] + hy * S.a[1] + hz * S.a[2]) / (Rs * 1.05), ang = Math.acos(clamp(along, -1, 1)), amax = Math.asin(clamp(rM / Rs, 0, 1)) * (hgt > Rs ? 1.4 : 1); if (ang > amax * 1.25) return null;
     return { th: Math.atan2(hx * S.e2[0] + hy * S.e2[1] + hz * S.e2[2], hx * S.e1[0] + hy * S.e1[1] + hz * S.e1[2]), s: clamp(ang / amax, 0.02, 1) };
   }
-  return { init, frame, view, st, project, projectChain, projectW, pick, setQuality, setJelly, U, get renderer() { return renderer; }, get camera() { return camera; } };
+  return { addMate, clearMates, mates, init, frame, view, st, project, projectChain, projectW, pick, setQuality, setJelly, U, get renderer() { return renderer; }, get camera() { return camera; } };
 })();

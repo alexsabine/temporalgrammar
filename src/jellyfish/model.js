@@ -109,7 +109,7 @@ const JM = (function () {
   function make(opts) {
     opts = opts || {};
     const R = rng32(opts.seed || 7), gauss = () => { let u = 0; while (u < 1e-9) u = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * R()); };
-    const set = { dT: 0, dS: 0, prey: 1, turb: 1, moon: 0.85, hold: false };
+    const set = { dT: 0, dS: 0, prey: 1, turb: 1, moon: 0.85, hold: false, flow: 0 };
     const S = {
       set, tm: 0, te: 0, hour0: opts.hour === undefined ? 20.2 : opts.hour, hour: 0, day: 0,
       p: [0, -(opts.depth === undefined ? 16 : opts.depth), 0], pm: [0, 0, 0], v: [0, 0, 0],
@@ -127,7 +127,7 @@ const JM = (function () {
       Cs: 0, Rv: 0, G: 0, pouch: new Float32Array(NSEC), resp: 0, ingest: 0, assimRate: 0, growth: 0,
       health: 1, arousal: 0, hunger: 0.5, ext: 0.8, lum: 1, dark: 1, lumGate: 0, stims: [], mucus: 0,
       eaten: 0, caught: 0, bolus: [], egest: 0,
-      T: 0, sal: 0, o2: 0, lux: 0, lux0: 0, sunEl: 0, sunAz: 0, preyDens: 0, drive: [0, 1, 0], dv: 0, wander: R() * TAU,
+      T: 0, sal: 0, o2: 0, lux: 0, lux0: 0, sunEl: 0, sunAz: 0, preyDens: 0, drive: [0, 1, 0], bias: [0, 0, 0], dv: 0, wander: R() * TAU,
       stress: { temp: 0, salt: 0, food: 0, o2: 0 },
       /* cycle statistics */
       cyc: { dist: 0, work: 0, t0: 0, speed: 0, cot: 0, froude: 0, n: 0, useful: 0, coast: 0, coastShare: 0, T: 1, stride: 0 },
@@ -160,7 +160,15 @@ const JM = (function () {
       for (let i = 0; i < NCH; i++) { rootOf(i, root, i * 3); const n = chN(i), L = (i < NTENT ? 2.8 * S.ext : 2.1) * S.D / (n - 1); segL[i] = L;
         for (let k = 0; k < CN; k++) { const o = (i * CN + k) * 3; X[o] = root[i * 3] - S.a[0] * L * k + (R() - 0.5) * 1e-3; X[o + 1] = root[i * 3 + 1] - S.a[1] * L * k; X[o + 2] = root[i * 3 + 2] - S.a[2] * L * k + (R() - 0.5) * 1e-3; Xp[o] = X[o]; Xp[o + 1] = X[o + 1]; Xp[o + 2] = X[o + 2]; } }
     }
-    const KE = [0, 0], uw = [0, 0, 0];
+    const KE = [0, 0], uw = [0, 0, 0], ua = [0, 0, 0], ub = [0, 0, 0], off = (opts && opts.off) || [0, 0, 0];
+    /* slow eddies in the water, a setting: a few long waves of sideways flow, each across its own direction of travel, so no water piles up */
+    const EDD = [[2.1, 0.5, 1.2, 0.6, 0.21, 1], [-1.9, 1.1, -3.6, 1.7, 0.16, 0.8], [4.4, -0.9, 3.3, 3.1, 0.3, 0.55], [-6.8, 2.6, 8.2, 4.4, 0.42, 0.3], [9.5, 1.5, -11.2, 0.9, 0.55, 0.2]].map(m => {
+      const k = [m[0], m[1], m[2]], e = Math.abs(m[1]) > 2 ? [1, 0, 0] : [0, 1, 0]; let d = [k[1] * e[2] - k[2] * e[1], k[2] * e[0] - k[0] * e[2], k[0] * e[1] - k[1] * e[0]]; const n = Math.hypot(d[0], d[1], d[2]); return { k, d: [d[0] / n, d[1] / n, d[2] / n], ph: m[3], om: m[4], a: m[5] }; });
+    function amb(x, y, z, out) {
+      let ux = 0, uy = 0, uz = 0; const f = set.flow;
+      if (f > 0) { x += off[0]; y += off[1]; z += off[2]; for (let i = 0; i < EDD.length; i++) { const m = EDD[i], s = Math.sin(m.k[0] * x + m.k[1] * y + m.k[2] * z + m.om * S.tm + m.ph) * m.a * 0.016 * f; ux += m.d[0] * s; uy += m.d[1] * s * 0.5; uz += m.d[2] * s; } }
+      out[0] = ux; out[1] = uy; out[2] = uz;
+    }
     function ringVel(x, y, z, out) {
       let ux = 0, uy = 0, uz = 0;
       for (let k = 0; k < S.rings.length; k++) {
@@ -187,7 +195,7 @@ const JM = (function () {
           ringVel(X[o], X[o + 1], X[o + 2], uw);
           /* a thread does not follow every eddy: it feels the wake softened, and never faster than a gentle current */
           { const lim = tent ? 0.012 : 0.02, g = tent ? 0.4 : 0.7, m = Math.hypot(uw[0], uw[1], uw[2]) * g, f = m > lim ? g * lim / m : g; uw[0] *= f; uw[1] *= f; uw[2] *= f; }
-          const kd = tent ? kdT : kdA;
+          const kd = tent ? kdT : kdA; amb(X[o], X[o + 1], X[o + 2], ua); uw[0] += ua[0]; uw[1] += ua[1]; uw[2] += ua[2];
           /* a little stiffness near the root holds the arms and tentacles to their own compass point */
           const st = (tent ? 0.012 : 0.02) * Math.exp(-k / (tent ? 3 : 5)), ox = (S.e1[0] * cs + S.e2[0] * sn) * (tent ? 0.5 : 0.25) - S.a[0], oy = (S.e1[1] * cs + S.e2[1] * sn) * (tent ? 0.5 : 0.25) - S.a[1], oz = (S.e1[2] * cs + S.e2[2] * sn) * (tent ? 0.5 : 0.25) - S.a[2];
           vx += (uw[0] + ox * st - vx) * kd; vy += (uw[1] - sinkV + oy * st - vy) * kd; vz += (uw[2] + oz * st - vz) * kd;
@@ -203,8 +211,9 @@ const JM = (function () {
     }
 
     /* prey and drifting particles */
-    const prey = { n: P.NPREY, x: new Float32Array(P.NPREY), y: new Float32Array(P.NPREY), z: new Float32Array(P.NPREY), vx: new Float32Array(P.NPREY), vy: new Float32Array(P.NPREY), vz: new Float32Array(P.NPREY), on: new Uint8Array(P.NPREY), hop: new Float32Array(P.NPREY), active: 0 };
-    const tr = { n: P.NTR, x: new Float32Array(P.NTR), y: new Float32Array(P.NTR), z: new Float32Array(P.NTR), ux: new Float32Array(P.NTR), uy: new Float32Array(P.NTR), uz: new Float32Array(P.NTR), sp: new Float32Array(P.NTR), glow: new Float32Array(P.NTR), sink: new Float32Array(P.NTR) };
+    const lite = !!(opts && opts.lite), NPY = lite ? 0 : P.NPREY, NTRC = lite ? 0 : P.NTR;   /* a companion in a swarm is drawn and swims, but its food is not counted */
+    const prey = { n: NPY, x: new Float32Array(NPY), y: new Float32Array(NPY), z: new Float32Array(NPY), vx: new Float32Array(NPY), vy: new Float32Array(NPY), vz: new Float32Array(NPY), on: new Uint8Array(NPY), hop: new Float32Array(NPY), active: 0 };
+    const tr = { n: NTRC, x: new Float32Array(NTRC), y: new Float32Array(NTRC), z: new Float32Array(NTRC), ux: new Float32Array(NTRC), uy: new Float32Array(NTRC), uz: new Float32Array(NTRC), sp: new Float32Array(NTRC), glow: new Float32Array(NTRC), sink: new Float32Array(NTRC) };
     function seedParticles() {
       for (let i = 0; i < prey.n; i++) { prey.x[i] = S.pm[0] + (R() - 0.5) * P.BOX; prey.y[i] = S.pm[1] + (R() - 0.5) * P.BOX; prey.z[i] = S.pm[2] + (R() - 0.5) * P.BOX; prey.on[i] = 0; prey.hop[i] = R() * 3; }
       for (let i = 0; i < tr.n; i++) { tr.x[i] = (R() - 0.5) * P.TRBOX; tr.y[i] = (R() - 0.5) * P.TRBOX; tr.z[i] = (R() - 0.5) * P.TRBOX; tr.sink[i] = 0.0003 + 0.0011 * R(); }
@@ -225,6 +234,7 @@ const JM = (function () {
         let rx = prey.x[i] - S.pm[0], ry = prey.y[i] - S.pm[1], rz = prey.z[i] - S.pm[2]; const d2 = rx * rx + ry * ry + rz * rz;
         let ax = 0, ay = 0, az = 0;
         if (d2 < 0.09) { ringVel(prey.x[i], prey.y[i], prey.z[i], uw); ax = uw[0]; ay = uw[1]; az = uw[2]; }
+        if (set.flow > 0) { amb(prey.x[i], prey.y[i], prey.z[i], ua); ax += ua[0]; ay += ua[1]; az += ua[2]; }
         prey.x[i] += (prey.vx[i] + ax) * dtm; prey.y[i] += (prey.vy[i] + ay) * dtm; prey.z[i] += (prey.vz[i] + az) * dtm;
         /* capture: the path of this animal past the tentacles and arms during the step */
         if (!full && d2 < reach2) {
@@ -250,9 +260,11 @@ const JM = (function () {
     }
     function stepTracers(dtm, W) {
       const B = P.TRBOX, hb = B / 2, sx = S.v[0] * dtm, sy = S.v[1] * dtm, sz = S.v[2] * dtm, night = S.lumGate;
+      amb(S.pm[0], S.pm[1], S.pm[2], ub);
       for (let i = 0; i < tr.n; i++) { /* held relative to the medusa */
         ringVel(S.pm[0] + tr.x[i], S.pm[1] + tr.y[i], S.pm[2] + tr.z[i], uw); const sp = Math.sqrt(uw[0] * uw[0] + uw[1] * uw[1] + uw[2] * uw[2]);
         tr.sp[i] += (sp - tr.sp[i]) * 0.3; tr.ux[i] = uw[0]; tr.uy[i] = uw[1]; tr.uz[i] = uw[2]; tr.glow[i] = Math.max(tr.glow[i] * Math.exp(-dtm / 0.35), (i % 5 === 0 && sp > 0.03) ? night * Math.min(1, (sp - 0.03) * 30) : 0);
+        if (set.flow > 0) { amb(S.pm[0] + tr.x[i], S.pm[1] + tr.y[i], S.pm[2] + tr.z[i], ua); tr.x[i] += (ua[0] - ub[0]) * dtm; tr.y[i] += (ua[1] - ub[1]) * dtm; tr.z[i] += (ua[2] - ub[2]) * dtm; }
         tr.x[i] += uw[0] * dtm - sx; tr.y[i] += (uw[1] - tr.sink[i]) * dtm - sy; tr.z[i] += uw[2] * dtm - sz;
         if (tr.x[i] > hb) tr.x[i] -= B; else if (tr.x[i] < -hb) tr.x[i] += B; if (tr.y[i] > hb) tr.y[i] -= B; else if (tr.y[i] < -hb) tr.y[i] += B; if (tr.z[i] > hb) tr.z[i] -= B; else if (tr.z[i] < -hb) tr.z[i] += B;
       }
@@ -275,7 +287,7 @@ const JM = (function () {
       if (set.hold) dv = clamp(0.1 + (z - (4.8 + 1.4 * Math.sin(S.tm * TAU / 420))) / 1.5, -0.8, 0.8);
       S.dv = dv;
       S.wander += gauss() * Math.sqrt(Math.min(dte, 60)) * 0.045;
-      const hz = Math.sqrt(Math.max(0, 1 - dv * dv)) * 0.9 + 0.1, d = S.drive; d[0] = Math.cos(S.wander) * hz; d[1] = dv; d[2] = Math.sin(S.wander) * hz;
+      const hz = Math.sqrt(Math.max(0, 1 - dv * dv)) * 0.9 + 0.1, d = S.drive; d[0] = Math.cos(S.wander) * hz + S.bias[0]; d[1] = dv + S.bias[1]; d[2] = Math.sin(S.wander) * hz + S.bias[2];
       const n = Math.hypot(d[0], d[1], d[2]) || 1; d[0] /= n; d[1] /= n; d[2] /= n;
     }
 
@@ -379,7 +391,9 @@ const JM = (function () {
       S.drag = kD * sp; S.Re = Re; S.speed = sp; S.alpha = alpha;
       for (let k = 0; k < 3; k++) { const F = S.thrust * a[k] - (k === 1 ? gw : 0); S.v[k] = (S.v[k] + F / me * h) / (1 + kD / me * h); }
       if (-S.p[1] < 0.35 && S.v[1] > 0) S.v[1] *= 0.8;
-      for (let k = 0; k < 3; k++) { S.p[k] += S.v[k] * h * W; S.pm[k] += S.v[k] * h; }
+      amb(S.pm[0], S.pm[1], S.pm[2], ub);   /* the eddies carry the animal, its wake and everything near it */
+      for (let k = 0; k < 3; k++) { S.p[k] += S.v[k] * h * W; S.pm[k] += (S.v[k] + ub[k]) * h; }
+      if (set.flow > 0) for (const g of S.rings) { amb(g.x, g.y, g.z, ua); g.x += ua[0] * h; g.y += ua[1] * h; g.z += ua[2] * h; }
       if (S.p[1] > -0.3) S.p[1] = -0.3;
       S.cyc.dist += (S.v[0] * a[0] + S.v[1] * a[1] + S.v[2] * a[2]) * h; S.cyc.work += Math.abs(Trow) * Math.abs(um) * 0.5 * h; S.cyc.useful += Math.max(0, S.thrust * (S.v[0] * a[0] + S.v[1] * a[1] + S.v[2] * a[2])) * h; if (qmd <= 0 && S.act[0] < 0.2) S.cyc.coast += (S.v[0] * a[0] + S.v[1] * a[1] + S.v[2] * a[2]) * h;
       /* turning: the side that pushes harder swings the crown away from itself (Gemmell et al. 2015) */
@@ -409,7 +423,7 @@ const JM = (function () {
       W = W || 1; S.ev.length = 0; acc += Math.min(dtm, 0.1); const h = 1 / 120; let n = 0;
       while (acc >= h && n < 14) { mech(h, W); acc -= h; n++; }
       const dm = n * h; if (!n) return;
-      const dte = dm * W; S.te += dte; physiology(dte); stepPrey(dm, W); stepTracers(dm, W);
+      const dte = dm * W; S.te += dte; const Rv0 = S.Rv, Cs0 = S.Cs, G0 = S.G; physiology(dte); if (lite) { S.Rv = Rv0; S.Cs = Cs0; S.G = G0; } else { stepPrey(dm, W); stepTracers(dm, W); }
     }
     /* a touch: local glow for a light one, the whole bell for a firm one, and an escape */
     function touch(th, s, strength) {
@@ -422,7 +436,7 @@ const JM = (function () {
     function feed() { feedPatch.t = 1; }
     physiology(0); for (let i = 0; i < HN; i++) { for (let j = 0; j < NSEC; j++) S.hist[j * HN + i] = 0; }
     initChains(); seedParticles();
-    return { S, set, step, touch, feed, qAt, actAt, X, prey, tr, ringVel, chN, gutMax, wetOf, carbonOf, bodyPt, env: z => ({ T: tempAt(z, set), sal: salAt(z, set), o2: o2At(z), lux: lightAt(z, S.lux0, set.turb), prey: preyAt(z, env.el, set) }) };
+    return { off, S, set, step, touch, feed, qAt, actAt, X, prey, tr, ringVel, chN, gutMax, wetOf, carbonOf, bodyPt, env: z => ({ T: tempAt(z, set), sal: salAt(z, set), o2: o2At(z), lux: lightAt(z, S.lux0, set.turb), prey: preyAt(z, env.el, set) }) };
   }
   return { P, make, bellColumn, mkCol, phiOf, thick, tab, dtab, TAB, sunElevation, sunAzimuth, surfaceLux, lightAt, dayness, ellipKE, rng32, clamp, lerp, sstep,
     NSEC, NRHO, NPF, SMAX, NTENT, NARM, TN, AN, NCH, CN, ORIGIN, R_REST, TAU };

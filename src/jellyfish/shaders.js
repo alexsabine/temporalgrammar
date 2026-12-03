@@ -94,7 +94,7 @@ void main(){
     float w2=smoothstep(.20,.05,voro(dp*58.).x)*.5*smoothstep(.12,.5,s);
     float lap=smoothstep(.80,1.02,s);float bar=smoothstep(.25,.85,.5+.5*cos(th*32.))*lap;
     alb=mix(vec3(.95,.70,.58),vec3(.95,.50,.66),smoothstep(.25,1.0,s));alb=mix(alb,vec3(.93,.38,.58),bar*.6);
-    alb=mix(alb,mix(vec3(.72,.20,.26),vec3(.58,.14,.36),w.z),clamp(wart*.95+w2*.55,0.,1.));alb=mix(alb,vec3(.36,.07,.16),core*.7);
+    alb=mix(alb,mix(vec3(.72,.20,.26),vec3(.58,.14,.36),w.z),clamp(wart*.95+w2*.55,0.,1.));alb=mix(alb,vec3(.36,.07,.16),core*.7*(1.-.8*smoothstep(.45,1.3,length(vPos-uCam))));
     dens=.085+.13*smoothstep(.5,1.05,s)+2.0*wart+1.2*core+.32*w2+.14*grain*s+.30*bar+.25*smoothstep(1.0,1.1,s);
     /* light: a wave from each touch, brightest in the warts */
     float I=0.;for(int i=0;i<4;i++){vec4 st=uStim[i];float d=length(dp-st.xy)*uLs;float wide=i==0?uStimW.x:i==1?uStimW.y:i==2?uStimW.z:uStimW.w;

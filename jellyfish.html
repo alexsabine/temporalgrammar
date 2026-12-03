@@ -236,9 +236,12 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
   <label class="slide"><span>Salt</span><input type="range" id="s-sal" min="-12" max="5" step="0.25" value="0"><output id="so-sal"></output></label>
   <label class="slide"><span>Prey</span><input type="range" id="s-prey" min="0" max="3" step="0.05" value="1"><output id="so-prey"></output></label>
   <label class="slide"><span>Cloudiness</span><input type="range" id="s-turb" min="0.6" max="3" step="0.05" value="1"><output id="so-turb"></output></label>
+  <label class="slide"><span>Eddies</span><input type="range" id="s-flow" min="0" max="2" step="0.05" value="0.5"><output id="so-flow"></output></label>
   <label class="slide"><span>Moon</span><input type="range" id="s-moon" min="0" max="1" step="0.05" value="0.85"><output id="so-moon"></output></label>
   <p style="margin:10px 0 6px;color:var(--t3);font-size:12px;line-height:1.45">Most mauve stingers spend the day in the dark, hundreds of metres down. Some stay up, and those are the ones divers meet. This is a setting.</p>
   <button class="btn" id="b-hold" aria-pressed="true" style="width:100%">Staying near the surface</button>
+  <p style="margin:12px 0 6px;color:var(--t3);font-size:12px;line-height:1.45">Mauve stingers gather in swarms, sometimes of many thousands. <span id="swarm-n">One animal.</span></p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="b-add">Add a jelly</button><button class="btn" id="b-swarm">Make a swarm</button><button class="btn" id="b-one">Just the one</button></div>
   <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" id="b-reset">Put the sea back</button><button class="btn" id="b-new">A new medusa</button></div>
 </section>
 <div id="tip"></div>
@@ -277,7 +280,8 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 <li>The thrust rule is a simple one for a rowing bell. Published jet models (Daniel 1983) give a much smaller thrust for an animal this shape, and suction on the outside of the bell (Gemmell and others 2015) is not modelled.</li>
 <li>Catch chance, pulse rate against size, the light band the animal keeps to, and how fast the light store refills are settings, not measurements. No flash has been timed in <em>Pelagia</em>; the wave here is timed from other jellyfish.</li>
 <li>The climb at dusk is too slow. The model animal swims at about 2.5 cm a second and reaches the surface near one or two in the morning; real ones are up soon after dark. A test written before the run bet on a mean night depth under 60 m and the model gave more than 100 m, so that bet failed.</li>
-<li>No spawning, no ageing, no predators, no currents, no other jellyfish. The lamp does not disturb the animal, though a real one would.</li>
+<li>The eddies are a setting: five slow waves of sideways flow, not measured water. Animals added for company swim, pulse and steer by the same rules but their food is not counted, they do not sting or bump one another, and what holds them together is a pull towards the first animal, not anything known about how swarms form.</li>
+<li>No spawning, no ageing, no predators. The lamp does not disturb the animal, though a real one would.</li>
 <li>The muscle layout and the contents of the rhopalia are the usual ones for this family; they were not checked for this species. The page has no sound.</li>
 </ul>
 <p>Every number in the panels is read from the running model. The sliders under Sea are settings.</p>
@@ -396,7 +400,7 @@ const JM = (function () {
   function make(opts) {
     opts = opts || {};
     const R = rng32(opts.seed || 7), gauss = () => { let u = 0; while (u < 1e-9) u = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * R()); };
-    const set = { dT: 0, dS: 0, prey: 1, turb: 1, moon: 0.85, hold: false };
+    const set = { dT: 0, dS: 0, prey: 1, turb: 1, moon: 0.85, hold: false, flow: 0 };
     const S = {
       set, tm: 0, te: 0, hour0: opts.hour === undefined ? 20.2 : opts.hour, hour: 0, day: 0,
       p: [0, -(opts.depth === undefined ? 16 : opts.depth), 0], pm: [0, 0, 0], v: [0, 0, 0],
@@ -414,7 +418,7 @@ const JM = (function () {
       Cs: 0, Rv: 0, G: 0, pouch: new Float32Array(NSEC), resp: 0, ingest: 0, assimRate: 0, growth: 0,
       health: 1, arousal: 0, hunger: 0.5, ext: 0.8, lum: 1, dark: 1, lumGate: 0, stims: [], mucus: 0,
       eaten: 0, caught: 0, bolus: [], egest: 0,
-      T: 0, sal: 0, o2: 0, lux: 0, lux0: 0, sunEl: 0, sunAz: 0, preyDens: 0, drive: [0, 1, 0], dv: 0, wander: R() * TAU,
+      T: 0, sal: 0, o2: 0, lux: 0, lux0: 0, sunEl: 0, sunAz: 0, preyDens: 0, drive: [0, 1, 0], bias: [0, 0, 0], dv: 0, wander: R() * TAU,
       stress: { temp: 0, salt: 0, food: 0, o2: 0 },
       /* cycle statistics */
       cyc: { dist: 0, work: 0, t0: 0, speed: 0, cot: 0, froude: 0, n: 0, useful: 0, coast: 0, coastShare: 0, T: 1, stride: 0 },
@@ -447,7 +451,15 @@ const JM = (function () {
       for (let i = 0; i < NCH; i++) { rootOf(i, root, i * 3); const n = chN(i), L = (i < NTENT ? 2.8 * S.ext : 2.1) * S.D / (n - 1); segL[i] = L;
         for (let k = 0; k < CN; k++) { const o = (i * CN + k) * 3; X[o] = root[i * 3] - S.a[0] * L * k + (R() - 0.5) * 1e-3; X[o + 1] = root[i * 3 + 1] - S.a[1] * L * k; X[o + 2] = root[i * 3 + 2] - S.a[2] * L * k + (R() - 0.5) * 1e-3; Xp[o] = X[o]; Xp[o + 1] = X[o + 1]; Xp[o + 2] = X[o + 2]; } }
     }
-    const KE = [0, 0], uw = [0, 0, 0];
+    const KE = [0, 0], uw = [0, 0, 0], ua = [0, 0, 0], ub = [0, 0, 0], off = (opts && opts.off) || [0, 0, 0];
+    /* slow eddies in the water, a setting: a few long waves of sideways flow, each across its own direction of travel, so no water piles up */
+    const EDD = [[2.1, 0.5, 1.2, 0.6, 0.21, 1], [-1.9, 1.1, -3.6, 1.7, 0.16, 0.8], [4.4, -0.9, 3.3, 3.1, 0.3, 0.55], [-6.8, 2.6, 8.2, 4.4, 0.42, 0.3], [9.5, 1.5, -11.2, 0.9, 0.55, 0.2]].map(m => {
+      const k = [m[0], m[1], m[2]], e = Math.abs(m[1]) > 2 ? [1, 0, 0] : [0, 1, 0]; let d = [k[1] * e[2] - k[2] * e[1], k[2] * e[0] - k[0] * e[2], k[0] * e[1] - k[1] * e[0]]; const n = Math.hypot(d[0], d[1], d[2]); return { k, d: [d[0] / n, d[1] / n, d[2] / n], ph: m[3], om: m[4], a: m[5] }; });
+    function amb(x, y, z, out) {
+      let ux = 0, uy = 0, uz = 0; const f = set.flow;
+      if (f > 0) { x += off[0]; y += off[1]; z += off[2]; for (let i = 0; i < EDD.length; i++) { const m = EDD[i], s = Math.sin(m.k[0] * x + m.k[1] * y + m.k[2] * z + m.om * S.tm + m.ph) * m.a * 0.016 * f; ux += m.d[0] * s; uy += m.d[1] * s * 0.5; uz += m.d[2] * s; } }
+      out[0] = ux; out[1] = uy; out[2] = uz;
+    }
     function ringVel(x, y, z, out) {
       let ux = 0, uy = 0, uz = 0;
       for (let k = 0; k < S.rings.length; k++) {
@@ -474,7 +486,7 @@ const JM = (function () {
           ringVel(X[o], X[o + 1], X[o + 2], uw);
           /* a thread does not follow every eddy: it feels the wake softened, and never faster than a gentle current */
           { const lim = tent ? 0.012 : 0.02, g = tent ? 0.4 : 0.7, m = Math.hypot(uw[0], uw[1], uw[2]) * g, f = m > lim ? g * lim / m : g; uw[0] *= f; uw[1] *= f; uw[2] *= f; }
-          const kd = tent ? kdT : kdA;
+          const kd = tent ? kdT : kdA; amb(X[o], X[o + 1], X[o + 2], ua); uw[0] += ua[0]; uw[1] += ua[1]; uw[2] += ua[2];
           /* a little stiffness near the root holds the arms and tentacles to their own compass point */
           const st = (tent ? 0.012 : 0.02) * Math.exp(-k / (tent ? 3 : 5)), ox = (S.e1[0] * cs + S.e2[0] * sn) * (tent ? 0.5 : 0.25) - S.a[0], oy = (S.e1[1] * cs + S.e2[1] * sn) * (tent ? 0.5 : 0.25) - S.a[1], oz = (S.e1[2] * cs + S.e2[2] * sn) * (tent ? 0.5 : 0.25) - S.a[2];
           vx += (uw[0] + ox * st - vx) * kd; vy += (uw[1] - sinkV + oy * st - vy) * kd; vz += (uw[2] + oz * st - vz) * kd;
@@ -490,8 +502,9 @@ const JM = (function () {
     }
 
     /* prey and drifting particles */
-    const prey = { n: P.NPREY, x: new Float32Array(P.NPREY), y: new Float32Array(P.NPREY), z: new Float32Array(P.NPREY), vx: new Float32Array(P.NPREY), vy: new Float32Array(P.NPREY), vz: new Float32Array(P.NPREY), on: new Uint8Array(P.NPREY), hop: new Float32Array(P.NPREY), active: 0 };
-    const tr = { n: P.NTR, x: new Float32Array(P.NTR), y: new Float32Array(P.NTR), z: new Float32Array(P.NTR), ux: new Float32Array(P.NTR), uy: new Float32Array(P.NTR), uz: new Float32Array(P.NTR), sp: new Float32Array(P.NTR), glow: new Float32Array(P.NTR), sink: new Float32Array(P.NTR) };
+    const lite = !!(opts && opts.lite), NPY = lite ? 0 : P.NPREY, NTRC = lite ? 0 : P.NTR;   /* a companion in a swarm is drawn and swims, but its food is not counted */
+    const prey = { n: NPY, x: new Float32Array(NPY), y: new Float32Array(NPY), z: new Float32Array(NPY), vx: new Float32Array(NPY), vy: new Float32Array(NPY), vz: new Float32Array(NPY), on: new Uint8Array(NPY), hop: new Float32Array(NPY), active: 0 };
+    const tr = { n: NTRC, x: new Float32Array(NTRC), y: new Float32Array(NTRC), z: new Float32Array(NTRC), ux: new Float32Array(NTRC), uy: new Float32Array(NTRC), uz: new Float32Array(NTRC), sp: new Float32Array(NTRC), glow: new Float32Array(NTRC), sink: new Float32Array(NTRC) };
     function seedParticles() {
       for (let i = 0; i < prey.n; i++) { prey.x[i] = S.pm[0] + (R() - 0.5) * P.BOX; prey.y[i] = S.pm[1] + (R() - 0.5) * P.BOX; prey.z[i] = S.pm[2] + (R() - 0.5) * P.BOX; prey.on[i] = 0; prey.hop[i] = R() * 3; }
       for (let i = 0; i < tr.n; i++) { tr.x[i] = (R() - 0.5) * P.TRBOX; tr.y[i] = (R() - 0.5) * P.TRBOX; tr.z[i] = (R() - 0.5) * P.TRBOX; tr.sink[i] = 0.0003 + 0.0011 * R(); }
@@ -512,6 +525,7 @@ const JM = (function () {
         let rx = prey.x[i] - S.pm[0], ry = prey.y[i] - S.pm[1], rz = prey.z[i] - S.pm[2]; const d2 = rx * rx + ry * ry + rz * rz;
         let ax = 0, ay = 0, az = 0;
         if (d2 < 0.09) { ringVel(prey.x[i], prey.y[i], prey.z[i], uw); ax = uw[0]; ay = uw[1]; az = uw[2]; }
+        if (set.flow > 0) { amb(prey.x[i], prey.y[i], prey.z[i], ua); ax += ua[0]; ay += ua[1]; az += ua[2]; }
         prey.x[i] += (prey.vx[i] + ax) * dtm; prey.y[i] += (prey.vy[i] + ay) * dtm; prey.z[i] += (prey.vz[i] + az) * dtm;
         /* capture: the path of this animal past the tentacles and arms during the step */
         if (!full && d2 < reach2) {
@@ -537,9 +551,11 @@ const JM = (function () {
     }
     function stepTracers(dtm, W) {
       const B = P.TRBOX, hb = B / 2, sx = S.v[0] * dtm, sy = S.v[1] * dtm, sz = S.v[2] * dtm, night = S.lumGate;
+      amb(S.pm[0], S.pm[1], S.pm[2], ub);
       for (let i = 0; i < tr.n; i++) { /* held relative to the medusa */
         ringVel(S.pm[0] + tr.x[i], S.pm[1] + tr.y[i], S.pm[2] + tr.z[i], uw); const sp = Math.sqrt(uw[0] * uw[0] + uw[1] * uw[1] + uw[2] * uw[2]);
         tr.sp[i] += (sp - tr.sp[i]) * 0.3; tr.ux[i] = uw[0]; tr.uy[i] = uw[1]; tr.uz[i] = uw[2]; tr.glow[i] = Math.max(tr.glow[i] * Math.exp(-dtm / 0.35), (i % 5 === 0 && sp > 0.03) ? night * Math.min(1, (sp - 0.03) * 30) : 0);
+        if (set.flow > 0) { amb(S.pm[0] + tr.x[i], S.pm[1] + tr.y[i], S.pm[2] + tr.z[i], ua); tr.x[i] += (ua[0] - ub[0]) * dtm; tr.y[i] += (ua[1] - ub[1]) * dtm; tr.z[i] += (ua[2] - ub[2]) * dtm; }
         tr.x[i] += uw[0] * dtm - sx; tr.y[i] += (uw[1] - tr.sink[i]) * dtm - sy; tr.z[i] += uw[2] * dtm - sz;
         if (tr.x[i] > hb) tr.x[i] -= B; else if (tr.x[i] < -hb) tr.x[i] += B; if (tr.y[i] > hb) tr.y[i] -= B; else if (tr.y[i] < -hb) tr.y[i] += B; if (tr.z[i] > hb) tr.z[i] -= B; else if (tr.z[i] < -hb) tr.z[i] += B;
       }
@@ -562,7 +578,7 @@ const JM = (function () {
       if (set.hold) dv = clamp(0.1 + (z - (4.8 + 1.4 * Math.sin(S.tm * TAU / 420))) / 1.5, -0.8, 0.8);
       S.dv = dv;
       S.wander += gauss() * Math.sqrt(Math.min(dte, 60)) * 0.045;
-      const hz = Math.sqrt(Math.max(0, 1 - dv * dv)) * 0.9 + 0.1, d = S.drive; d[0] = Math.cos(S.wander) * hz; d[1] = dv; d[2] = Math.sin(S.wander) * hz;
+      const hz = Math.sqrt(Math.max(0, 1 - dv * dv)) * 0.9 + 0.1, d = S.drive; d[0] = Math.cos(S.wander) * hz + S.bias[0]; d[1] = dv + S.bias[1]; d[2] = Math.sin(S.wander) * hz + S.bias[2];
       const n = Math.hypot(d[0], d[1], d[2]) || 1; d[0] /= n; d[1] /= n; d[2] /= n;
     }
 
@@ -666,7 +682,9 @@ const JM = (function () {
       S.drag = kD * sp; S.Re = Re; S.speed = sp; S.alpha = alpha;
       for (let k = 0; k < 3; k++) { const F = S.thrust * a[k] - (k === 1 ? gw : 0); S.v[k] = (S.v[k] + F / me * h) / (1 + kD / me * h); }
       if (-S.p[1] < 0.35 && S.v[1] > 0) S.v[1] *= 0.8;
-      for (let k = 0; k < 3; k++) { S.p[k] += S.v[k] * h * W; S.pm[k] += S.v[k] * h; }
+      amb(S.pm[0], S.pm[1], S.pm[2], ub);   /* the eddies carry the animal, its wake and everything near it */
+      for (let k = 0; k < 3; k++) { S.p[k] += S.v[k] * h * W; S.pm[k] += (S.v[k] + ub[k]) * h; }
+      if (set.flow > 0) for (const g of S.rings) { amb(g.x, g.y, g.z, ua); g.x += ua[0] * h; g.y += ua[1] * h; g.z += ua[2] * h; }
       if (S.p[1] > -0.3) S.p[1] = -0.3;
       S.cyc.dist += (S.v[0] * a[0] + S.v[1] * a[1] + S.v[2] * a[2]) * h; S.cyc.work += Math.abs(Trow) * Math.abs(um) * 0.5 * h; S.cyc.useful += Math.max(0, S.thrust * (S.v[0] * a[0] + S.v[1] * a[1] + S.v[2] * a[2])) * h; if (qmd <= 0 && S.act[0] < 0.2) S.cyc.coast += (S.v[0] * a[0] + S.v[1] * a[1] + S.v[2] * a[2]) * h;
       /* turning: the side that pushes harder swings the crown away from itself (Gemmell et al. 2015) */
@@ -696,7 +714,7 @@ const JM = (function () {
       W = W || 1; S.ev.length = 0; acc += Math.min(dtm, 0.1); const h = 1 / 120; let n = 0;
       while (acc >= h && n < 14) { mech(h, W); acc -= h; n++; }
       const dm = n * h; if (!n) return;
-      const dte = dm * W; S.te += dte; physiology(dte); stepPrey(dm, W); stepTracers(dm, W);
+      const dte = dm * W; S.te += dte; const Rv0 = S.Rv, Cs0 = S.Cs, G0 = S.G; physiology(dte); if (lite) { S.Rv = Rv0; S.Cs = Cs0; S.G = G0; } else { stepPrey(dm, W); stepTracers(dm, W); }
     }
     /* a touch: local glow for a light one, the whole bell for a firm one, and an escape */
     function touch(th, s, strength) {
@@ -709,7 +727,7 @@ const JM = (function () {
     function feed() { feedPatch.t = 1; }
     physiology(0); for (let i = 0; i < HN; i++) { for (let j = 0; j < NSEC; j++) S.hist[j * HN + i] = 0; }
     initChains(); seedParticles();
-    return { S, set, step, touch, feed, qAt, actAt, X, prey, tr, ringVel, chN, gutMax, wetOf, carbonOf, bodyPt, env: z => ({ T: tempAt(z, set), sal: salAt(z, set), o2: o2At(z), lux: lightAt(z, S.lux0, set.turb), prey: preyAt(z, env.el, set) }) };
+    return { off, S, set, step, touch, feed, qAt, actAt, X, prey, tr, ringVel, chN, gutMax, wetOf, carbonOf, bodyPt, env: z => ({ T: tempAt(z, set), sal: salAt(z, set), o2: o2At(z), lux: lightAt(z, S.lux0, set.turb), prey: preyAt(z, env.el, set) }) };
   }
   return { P, make, bellColumn, mkCol, phiOf, thick, tab, dtab, TAB, sunElevation, sunAzimuth, surfaceLux, lightAt, dayness, ellipKE, rng32, clamp, lerp, sstep,
     NSEC, NRHO, NPF, SMAX, NTENT, NARM, TN, AN, NCH, CN, ORIGIN, R_REST, TAU };
@@ -811,7 +829,7 @@ void main(){
     float w2=smoothstep(.20,.05,voro(dp*58.).x)*.5*smoothstep(.12,.5,s);
     float lap=smoothstep(.80,1.02,s);float bar=smoothstep(.25,.85,.5+.5*cos(th*32.))*lap;
     alb=mix(vec3(.95,.70,.58),vec3(.95,.50,.66),smoothstep(.25,1.0,s));alb=mix(alb,vec3(.93,.38,.58),bar*.6);
-    alb=mix(alb,mix(vec3(.72,.20,.26),vec3(.58,.14,.36),w.z),clamp(wart*.95+w2*.55,0.,1.));alb=mix(alb,vec3(.36,.07,.16),core*.7);
+    alb=mix(alb,mix(vec3(.72,.20,.26),vec3(.58,.14,.36),w.z),clamp(wart*.95+w2*.55,0.,1.));alb=mix(alb,vec3(.36,.07,.16),core*.7*(1.-.8*smoothstep(.45,1.3,length(vPos-uCam))));
     dens=.085+.13*smoothstep(.5,1.05,s)+2.0*wart+1.2*core+.32*w2+.14*grain*s+.30*bar+.25*smoothstep(1.0,1.1,s);
     /* light: a wave from each touch, brightest in the warts */
     float I=0.;for(int i=0;i<4;i++){vec4 st=uStim[i];float d=length(dp-st.xy)*uLs;float wide=i==0?uStimW.x:i==1?uStimW.y:i==2?uStimW.z:uStimW.w;
@@ -970,7 +988,7 @@ const GFX = (function () {
   const view = { az: 0.6, pol: 1.78, dist: 0.5, taz: 0.6, tpol: 1.78, tdist: 0.5, idle: 0, auto: true };
   const foc = [0, 0, 0], st = { layer: 0, x: 0, lamp: 1, lampOn: true, expo: 1, A: 0, q: 1, labels: false, glow: 0, off: [0, 0] };
   let dome, bell = {}, armMesh, tentMesh, manub, snow, trPts, preyPts, bolPts, rhoPts, ringLines = [];
-  let post = null;
+  let post = null, fo = foc, main = null; const mates = [];
 
   function init(cv, jelly) {
     canvas = cv; J = jelly; S = J.S; small = Math.min(innerWidth, innerHeight) < 620;
@@ -979,10 +997,14 @@ const GFX = (function () {
     renderer.autoClear = false; renderer.sortObjects = true;
     scene = new T3.Scene(); camera = new T3.PerspectiveCamera(38, 1, 0.01, 900);
     dome = new T3.Mesh(new T3.SphereGeometry(400, 48, 32), mat(DOME_VS, DOME_FS, null, { side: T3.BackSide, depthWrite: false, depthTest: false })); dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
-    buildBell(); buildChains(); buildPoints(); buildRings(); buildPost(); resize();
+    buildBell(); buildChains(); main = { J, bell, armMesh, tentMesh, manub, fo: foc }; buildPoints(); buildRings(); buildPost(); resize();
     for (let k = 0; k < 3; k++) foc[k] = S.pm[k] - S.a[k] * 0.6 * S.D;
   }
-  function setJelly(jelly) { J = jelly; S = J.S; for (let k = 0; k < 3; k++) foc[k] = S.pm[k] - S.a[k] * 0.6 * S.D; }
+  function use(b) { J = b.J; S = J.S; bell = b.bell; armMesh = b.armMesh; tentMesh = b.tentMesh; manub = b.manub; fo = b.fo; }
+  /* company: each extra animal has its own model and its own meshes */
+  function addMate(jelly) { const b = { J: jelly, fo: [0, 0, 0] }; J = jelly; S = J.S; bell = {}; buildBell(); buildChains(); b.bell = bell; b.armMesh = armMesh; b.tentMesh = tentMesh; b.manub = manub; mates.push(b); use(main); }
+  function clearMates() { for (const b of mates) for (const m of [...b.bell.m, b.manub, b.armMesh, b.tentMesh]) { scene.remove(m); m.material.dispose(); } for (const b of mates) { b.bell.gEx.dispose(); b.bell.gSub.dispose(); b.manub.geometry.dispose(); b.armMesh.geometry.dispose(); b.tentMesh.geometry.dispose(); } mates.length = 0; }
+  function setJelly(jelly) { main.J = jelly; J = jelly; S = J.S; for (let k = 0; k < 3; k++) foc[k] = S.pm[k] - S.a[k] * 0.6 * S.D; }
 
   /* ---- bell ---- */
   const col = JM.mkCol(), qs = new Float32Array(JM.NPF);
@@ -993,7 +1015,7 @@ const GFX = (function () {
     bell.gEx = mk(); bell.gSub = mk();
     const stim = [], dnn = []; for (let i = 0; i < 4; i++) { stim.push(new T3.Vector4(0, 0, -99, 0)); dnn.push(new T3.Vector4(0, 0, -99, 0)); }
     bell.shared = { uLs: { value: 0.05 }, uGut: { value: 0 }, uCharge: { value: 1 }, uStim: { value: stim }, uStimW: { value: new T3.Vector4() }, uDnn: { value: dnn } };
-    const m = (surf, side, order) => { const mm = mat(BELL_VS, BELL_FS, Object.assign({ uSurf: { value: surf }, uFlip: { value: side === T3.BackSide ? -1 : 1 }, uDim: { value: 1 } }, bell.shared), { side, transparent: true, premultipliedAlpha: true, depthWrite: false }); const me = new T3.Mesh(surf ? bell.gSub : bell.gEx, mm); me.renderOrder = order; me.frustumCulled = false; me.matrixAutoUpdate = false; scene.add(me); return me; };
+    const m = (surf, side, order) => { const mm = mat(BELL_VS, BELL_FS, Object.assign({ uSurf: { value: surf }, uFlip: { value: side === T3.BackSide ? -1 : 1 }, uDim: { value: 1 } }, bell.shared), { side, transparent: true, premultipliedAlpha: true, depthWrite: false }); const me = new T3.Mesh(surf ? bell.gSub : bell.gEx, mm); me.renderOrder = order; me.userData.o = order; me.frustumCulled = false; me.matrixAutoUpdate = false; scene.add(me); return me; };
     bell.m = [m(0, T3.BackSide, 0), m(1, T3.BackSide, 1), m(1, T3.FrontSide, 3), m(0, T3.FrontSide, 4)];
     /* manubrium: the short throat the four arms hang from */
     { const g = new T3.CylinderGeometry(0.13, 0.085, 0.5, 20, 6, true); g.translate(0, -0.25, 0); const a = g.attributes.position, uv = new Float32Array(a.count * 2), dy = new Float32Array(a.count * 4);
@@ -1026,7 +1048,7 @@ const GFX = (function () {
     }
     for (const g of [bell.gEx, bell.gSub]) { g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true; g.attributes.aUv.needsUpdate = true; g.attributes.aDyn.needsUpdate = true; }
     const a = S.a, e1 = S.e1, e2 = S.e2;
-    bm.set(e2[0], a[0], e1[0], S.pm[0] - foc[0], e2[1], a[1], e1[1], S.pm[1] - foc[1], e2[2], a[2], e1[2], S.pm[2] - foc[2], 0, 0, 0, 1);
+    bm.set(e2[0], a[0], e1[0], S.pm[0] - fo[0], e2[1], a[1], e1[1], S.pm[1] - fo[1], e2[2], a[2], e1[2], S.pm[2] - fo[2], 0, 0, 0, 1);
     for (const m of bell.m) { m.matrix.copy(bm); m.matrixWorld.copy(bm); }
     const y0 = (JM.tab(JM.TAB.y0s, S.qm) + JM.ORIGIN) * Ls; manub.matrix.copy(bm).multiply(new T3.Matrix4().makeTranslation(0, y0, 0)).multiply(new T3.Matrix4().makeScale(Ls, Ls, Ls)); manub.matrixWorld.copy(manub.matrix);
     bell.shared.uLs.value = Ls; bell.shared.uGut.value = clamp(S.G / J.gutMax(), 0, 1); bell.shared.uCharge.value = S.lum * S.lumGate;
@@ -1043,7 +1065,7 @@ const GFX = (function () {
     const X = J.X, o0 = c * JM.CN * 3;
     for (let i = 0; i < NU; i++) { const x = i / (NU - 1) * (n - 1), k = Math.min(n - 2, x | 0), f = x - k, a = Math.max(0, k - 1), b = k, d = k + 1, e = Math.min(n - 1, k + 2);
       for (let m = 0; m < 3; m++) { const p0 = X[o0 + a * 3 + m], p1 = X[o0 + b * 3 + m], p2 = X[o0 + d * 3 + m], p3 = X[o0 + e * 3 + m];
-        cl[i * 3 + m] = 0.5 * ((2 * p1) + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f * f * f) - foc[m]; } }
+        cl[i * 3 + m] = 0.5 * ((2 * p1) + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f * f * f) - fo[m]; } }
   }
   function buildChains() {
     { const nv = JM.NARM * NUA * NVA, idx = [], uv = new Float32Array(nv * 2);
@@ -1100,10 +1122,10 @@ const GFX = (function () {
   function mkPts(n, mode, order, blend) {
     const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aA', new T3.BufferAttribute(new Float32Array(n * 4), 4));
     const p = new T3.Points(g, mat(PT_VS, PT_FS, { uPx: { value: 800 }, uBox: { value: 5 }, uSnowT: { value: 0 }, uMode: { value: mode }, uFocus: { value: 0.5 }, uOff: { value: new T3.Vector3() } }, { transparent: true, premultipliedAlpha: true, depthWrite: false, depthTest: false, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor, blendSrcAlpha: T3.OneFactor, blendDstAlpha: T3.OneMinusSrcAlphaFactor }));
-    p.frustumCulled = false; p.renderOrder = order; scene.add(p); return p;
+    p.frustumCulled = false; p.renderOrder = 1000 + order; scene.add(p); return p;
   }
   function buildPoints() {
-    const R = JM.rng32(11), N = small ? 3000 : 6500; snow = mkPts(N, 0, -5);
+    const R = JM.rng32(11), N = small ? 3000 : 6500; snow = mkPts(N, 0, -5); snow.renderOrder = -5;
     { const p = snow.geometry.attributes.position.array, a = snow.geometry.attributes.aA.array; for (let i = 0; i < N; i++) { p[i * 3] = R(); p[i * 3 + 1] = R(); p[i * 3 + 2] = R(); a[i * 4] = R(); a[i * 4 + 1] = R(); a[i * 4 + 2] = R(); a[i * 4 + 3] = R(); } }
     trPts = mkPts(J.tr.n, 1, 6); { const a = trPts.geometry.attributes.aA.array; for (let i = 0; i < J.tr.n; i++) { a[i * 4 + 2] = R(); a[i * 4 + 3] = R(); } }
     preyPts = mkPts(J.prey.n, 2, 6); { const a = preyPts.geometry.attributes.aA.array; for (let i = 0; i < J.prey.n; i++) a[i * 4] = R(); }
@@ -1122,9 +1144,9 @@ const GFX = (function () {
   let flow;
   function buildRings() {
     { const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(new Float32Array(J.tr.n * 6), 3)); g.setAttribute('aK', new T3.BufferAttribute(new Float32Array(J.tr.n * 2), 1));
-      flow = new T3.LineSegments(g, new T3.ShaderMaterial({ vertexShader: LINE_VS, fragmentShader: LINE_FS, uniforms: { uCol: { value: new T3.Vector3(0.45, 0.9, 1.0) }, uA: { value: 0 } }, transparent: true, depthWrite: false, depthTest: false, blending: T3.AdditiveBlending })); flow.frustumCulled = false; flow.renderOrder = 8; flow.visible = false; scene.add(flow); }
+      flow = new T3.LineSegments(g, new T3.ShaderMaterial({ vertexShader: LINE_VS, fragmentShader: LINE_FS, uniforms: { uCol: { value: new T3.Vector3(0.45, 0.9, 1.0) }, uA: { value: 0 } }, transparent: true, depthWrite: false, depthTest: false, blending: T3.AdditiveBlending })); flow.frustumCulled = false; flow.renderOrder = 1008; flow.visible = false; scene.add(flow); }
     for (let i = 0; i < 9; i++) { const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(new Float32Array(97 * 3), 3)); const k = new Float32Array(97); for (let j = 0; j < 97; j++) k[j] = 0.5 + 0.5 * Math.sin(j / 96 * TAU * 6); g.setAttribute('aK', new T3.BufferAttribute(k, 1));
-      const l = new T3.Line(g, new T3.ShaderMaterial({ vertexShader: LINE_VS, fragmentShader: LINE_FS, uniforms: { uCol: { value: new T3.Vector3() }, uA: { value: 0 } }, transparent: true, depthWrite: false, depthTest: false, blending: T3.AdditiveBlending })); l.frustumCulled = false; l.renderOrder = 8; l.visible = false; scene.add(l); ringLines.push(l); }
+      const l = new T3.Line(g, new T3.ShaderMaterial({ vertexShader: LINE_VS, fragmentShader: LINE_FS, uniforms: { uCol: { value: new T3.Vector3() }, uA: { value: 0 } }, transparent: true, depthWrite: false, depthTest: false, blending: T3.AdditiveBlending })); l.frustumCulled = false; l.renderOrder = 1008; l.visible = false; scene.add(l); ringLines.push(l); }
   }
   function updateRings() {
     const on = st.x > 0.02 && Math.round(st.layer) === 4;
@@ -1189,9 +1211,13 @@ const GFX = (function () {
     const wxz = v => ((v % 628.318) + 628.318) % 628.318; U.uWxz.value.set(wxz(S.p[0] - (S.pm[0] - foc[0])), wxz(S.p[2] - (S.pm[2] - foc[2])));
     dome.position.copy(cp);
     updateBell(); updateChains(cp); updatePoints(); updateRings();
-    /* which side of the bell the camera is on decides whether the arms are drawn before or after it */
-    const below = (cp.x - (S.pm[0] - foc[0])) * S.a[0] + (cp.y - (S.pm[1] - foc[1])) * S.a[1] + (cp.z - (S.pm[2] - foc[2])) * S.a[2] < (JM.tab(JM.TAB.yM, S.qm) + JM.ORIGIN) * S.Ls;
-    armMesh.renderOrder = below ? 5 : 2.5; tentMesh.renderOrder = below ? 5.5 : 2.6;
+    /* every animal: far ones first; and which side of each bell the camera is on decides whether its arms are drawn before or after it */
+    const all = [main, ...mates];
+    for (const b of all) { if (b !== main) { use(b); for (let m = 0; m < 3; m++) b.fo[m] = foc[m] - J.off[m]; updateBell(); updateChains(cp); }
+      const s = b.J.S, f = b.fo, dx = cp.x - (s.pm[0] - f[0]), dy = cp.y - (s.pm[1] - f[1]), dz = cp.z - (s.pm[2] - f[2]); b.d2 = dx * dx + dy * dy + dz * dz;
+      b.below = dx * s.a[0] + dy * s.a[1] + dz * s.a[2] < (JM.tab(JM.TAB.yM, s.qm) + JM.ORIGIN) * s.Ls; }
+    use(main); all.sort((p, q) => q.d2 - p.d2);
+    for (let i = 0; i < all.length; i++) { const b = all[i], o = i * 10; for (const m of b.bell.m) m.renderOrder = o + m.userData.o; b.manub.renderOrder = o + 2; b.armMesh.renderOrder = o + (b.below ? 5 : 2.5); b.tentMesh.renderOrder = o + (b.below ? 5.5 : 2.6); }
     const px = H / (2 * Math.tan(camera.fov * Math.PI / 360));
     for (const p of [snow, trPts, preyPts, bolPts, rhoPts]) { p.material.uniforms.uPx.value = px; p.material.uniforms.uFocus.value = view.dist; }
     const B = snow.material.uniforms.uBox.value, md = v => ((v % B) + B) % B; snow.material.uniforms.uOff.value.set(md(foc[0]), md(foc[1]), md(foc[2])); snow.material.uniforms.uSnowT.value = (S.tm * 0.0009) % (B * 64);
@@ -1215,7 +1241,7 @@ const GFX = (function () {
     const along = (hx * S.a[0] + hy * S.a[1] + hz * S.a[2]) / (Rs * 1.05), ang = Math.acos(clamp(along, -1, 1)), amax = Math.asin(clamp(rM / Rs, 0, 1)) * (hgt > Rs ? 1.4 : 1); if (ang > amax * 1.25) return null;
     return { th: Math.atan2(hx * S.e2[0] + hy * S.e2[1] + hz * S.e2[2], hx * S.e1[0] + hy * S.e1[1] + hz * S.e1[2]), s: clamp(ang / amax, 0.02, 1) };
   }
-  return { init, frame, view, st, project, projectChain, projectW, pick, setQuality, setJelly, U, get renderer() { return renderer; }, get camera() { return camera; } };
+  return { addMate, clearMates, mates, init, frame, view, st, project, projectChain, projectW, pick, setQuality, setJelly, U, get renderer() { return renderer; }, get camera() { return camera; } };
 })();
 /* ---------- the page: controls, read-outs and charts ---------- */
 (function () {
@@ -1224,7 +1250,7 @@ const GFX = (function () {
   const C = { s1: css('--s1'), s2: css('--s2'), s3: css('--s3'), s4: css('--s4'), s5: css('--s5'), s6: css('--s6'), t1: '#e9f0f6', t2: '#9db0c2', t3: '#6f8498', grid: 'rgba(150,190,225,.13)', axis: 'rgba(150,190,225,.3)' };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let jelly = JM.make({ seed: (Date.now() % 9973) + 1, hour: window.HOUR === undefined ? 15.4 : window.HOUR, depth: window.DEPTH === undefined ? 4.6 : window.DEPTH });
-  jelly.set.hold = window.HOLD === undefined ? true : !!window.HOLD;
+  jelly.set.hold = window.HOLD === undefined ? true : !!window.HOLD; jelly.set.flow = 0.5;
   for (let i = 0; i < 2400; i++) jelly.step(1 / 60, 1);   /* a few beats before the curtain goes up */
   let S = jelly.S; window.JM = JM; window.jelly = jelly;
   const cv = $('gl');
@@ -1434,7 +1460,7 @@ const GFX = (function () {
   function frame(now) {
     requestAnimationFrame(frame); const real = Math.min(0.05, (now - last) / 1000); last = now; if (document.hidden) return;
     const m = SPEEDS[sp];
-    if (!paused) { jelly.step(real * m.M, m.W); S = jelly.S; events(); sample(); }
+    if (!paused) { jelly.step(real * m.M, m.W); S = jelly.S; events(); sample(); stepMates(real * m.M, m.W); }
     xTarget = layer === 0 ? 0 : 1; GFX.st.x += (xTarget - GFX.st.x) * (1 - Math.exp(-real / 0.25)); if (layer) GFX.st.layer = layer; else if (GFX.st.x < 0.02) GFX.st.layer = 0;
     GFX.frame(paused ? 0 : real, now / 1000); placeLabels(); window.FRAMES = (window.FRAMES || 0) + 1;
     const open = innerWidth > 860 || $('panel').classList.contains('on');
@@ -1459,13 +1485,32 @@ const GFX = (function () {
   toggle('b-data', on => $('panel').classList.toggle('on', on)); toggle('b-cap', on => $('cap').classList.toggle('on', on));
   $('b-feed').addEventListener('click', () => { jelly.feed(); say('feed', 'A swarm of copepods drifts through.', 1); });
   const about = $('about'); if (about) { $('b-about').addEventListener('click', () => { about.classList.add('on'); about.querySelector('.x').focus(); }); about.querySelector('.x').addEventListener('click', () => { about.classList.remove('on'); $('b-about').focus(); }); about.addEventListener('click', e => { if (e.target === about) about.classList.remove('on'); }); }
-  const sliders = [['temp', 'dT', v => (P.Tsurf + v).toFixed(1) + ' °C'], ['sal', 'dS', v => (P.sal + v).toFixed(1)], ['prey', 'prey', v => '×' + v.toFixed(2)], ['turb', 'turb', v => '×' + v.toFixed(2)], ['moon', 'moon', v => v < 0.08 ? 'new' : v > 0.92 ? 'full' : (v * 100).toFixed(0) + ' %']];
+  const sliders = [['temp', 'dT', v => (P.Tsurf + v).toFixed(1) + ' °C'], ['sal', 'dS', v => (P.sal + v).toFixed(1)], ['prey', 'prey', v => '×' + v.toFixed(2)], ['turb', 'turb', v => '×' + v.toFixed(2)], ['flow', 'flow', v => v < 0.03 ? 'still' : '×' + v.toFixed(2)], ['moon', 'moon', v => v < 0.08 ? 'new' : v > 0.92 ? 'full' : (v * 100).toFixed(0) + ' %']];
   function syncSliders() { for (const [id, key, f] of sliders) { const el = $('s-' + id); el.value = jelly.set[key]; $('so-' + id).textContent = f(+el.value); } }
   for (const [id, key, f] of sliders) $('s-' + id).addEventListener('input', e => { jelly.set[key] = +e.target.value; $('so-' + id).textContent = f(+e.target.value); fieldAt = -1e9; });
+  /* company: more animals, each with its own pacemakers and body, keeping loosely together */
+  const mates = [], MAXM = 11;
+  function addMate() {
+    if (mates.length >= MAXM) { say('swarm', 'Twelve is as many as this page will draw.', 1); return; }
+    const k = mates.length, r = 0.22 + 0.16 * Math.sqrt(k + 1) + 0.1 * Math.random(), a = k * 2.39996 + Math.random() * 0.5, rel = [Math.cos(a) * r, (Math.random() - 0.5) * 0.45, Math.sin(a) * r];
+    const off = [S.pm[0] + rel[0], S.pm[1] + rel[1], S.pm[2] + rel[2]], J = JM.make({ seed: (Date.now() + k * 7919) % 99991 + 1, hour: S.hour, depth: Math.max(1.5, -S.p[1] - rel[1]), D: 0.045 + 0.04 * Math.random(), lite: true, off });
+    Object.assign(J.set, jelly.set); for (let i = 0; i < 900; i++) J.step(1 / 60, 1); off[0] -= J.S.pm[0]; off[1] -= J.S.pm[1]; off[2] -= J.S.pm[2];
+    mates.push({ J, rel }); GFX.addMate(J); syncSwarm();
+  }
+  function clearMates() { mates.length = 0; GFX.clearMates(); syncSwarm(); }
+  function stepMates(dt, W) {
+    for (const m of mates) { const J = m.J, s = J.S, b = s.bias; Object.assign(J.set, jelly.set);
+      for (let c = 0; c < 3; c++) b[c] = clamp((S.pm[c] + m.rel[c] - s.pm[c] - J.off[c]) * 1.6, -1.3, 1.3);
+      b[1] *= 0.5; J.step(dt, W); }
+  }
+  function syncSwarm() { $('swarm-n').textContent = mates.length ? (mates.length + 1) + ' animals. The panels follow the first.' : 'One animal.'; }
+  $('b-add').addEventListener('click', () => { addMate(); if (GFX.view.tdist < 0.75) GFX.view.tdist = 0.75; });
+  $('b-swarm').addEventListener('click', () => { const want = Math.min(MAXM, 8); let n = 0; const go = () => { if (mates.length < want && n++ < 12) { addMate(); setTimeout(go, 60); } }; go(); if (GFX.view.tdist < 1.15) GFX.view.tdist = 1.15; });
+  $('b-one').addEventListener('click', clearMates);
   function syncHold() { const b = $('b-hold'); b.setAttribute('aria-pressed', String(jelly.set.hold)); b.textContent = jelly.set.hold ? 'Staying near the surface' : 'Following the light down by day'; }
   $('b-hold').addEventListener('click', () => { jelly.set.hold = !jelly.set.hold; syncHold(); fieldAt = -1e9; }); syncHold();
-  $('b-reset').addEventListener('click', () => { Object.assign(jelly.set, { dT: 0, dS: 0, prey: 1, turb: 1, moon: 0.85 }); syncSliders(); fieldAt = -1e9; });
-  $('b-new').addEventListener('click', () => { const keep = Object.assign({}, jelly.set); jelly = JM.make({ seed: (Date.now() % 9973) + 1, hour: S.hour, depth: 12 }); Object.assign(jelly.set, keep); S = jelly.S; window.jelly = jelly; GFX.setJelly(jelly); resetLogs(); fieldAt = -1e9; say('new', 'A new medusa, seven centimetres across.', 1); });
+  $('b-reset').addEventListener('click', () => { Object.assign(jelly.set, { dT: 0, dS: 0, prey: 1, turb: 1, moon: 0.85, flow: 0.5 }); syncSliders(); fieldAt = -1e9; });
+  $('b-new').addEventListener('click', () => { clearMates(); const keep = Object.assign({}, jelly.set); jelly = JM.make({ seed: (Date.now() % 9973) + 1, hour: S.hour, depth: 12 }); Object.assign(jelly.set, keep); S = jelly.S; window.jelly = jelly; GFX.setJelly(jelly); resetLogs(); fieldAt = -1e9; say('new', 'A new medusa, seven centimetres across.', 1); });
   addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey) return; if (e.key >= '1' && e.key <= '6') setLayer(+e.key - 1); else if (e.key === ' ') { e.preventDefault(); setPaused(!paused); } else if (e.key === 'Escape') { if (about) about.classList.remove('on'); $('sea').classList.remove('on'); $('b-sea').setAttribute('aria-pressed', 'false'); } });
 
   /* looking round: drag, wheel, pinch; a tap on the bell is a touch */

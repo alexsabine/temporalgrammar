@@ -5,7 +5,7 @@
   const C = { s1: css('--s1'), s2: css('--s2'), s3: css('--s3'), s4: css('--s4'), s5: css('--s5'), s6: css('--s6'), t1: '#e9f0f6', t2: '#9db0c2', t3: '#6f8498', grid: 'rgba(150,190,225,.13)', axis: 'rgba(150,190,225,.3)' };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let jelly = JM.make({ seed: (Date.now() % 9973) + 1, hour: window.HOUR === undefined ? 15.4 : window.HOUR, depth: window.DEPTH === undefined ? 4.6 : window.DEPTH });
-  jelly.set.hold = window.HOLD === undefined ? true : !!window.HOLD;
+  jelly.set.hold = window.HOLD === undefined ? true : !!window.HOLD; jelly.set.flow = 0.5;
   for (let i = 0; i < 2400; i++) jelly.step(1 / 60, 1);   /* a few beats before the curtain goes up */
   let S = jelly.S; window.JM = JM; window.jelly = jelly;
   const cv = $('gl');
@@ -215,7 +215,7 @@
   function frame(now) {
     requestAnimationFrame(frame); const real = Math.min(0.05, (now - last) / 1000); last = now; if (document.hidden) return;
     const m = SPEEDS[sp];
-    if (!paused) { jelly.step(real * m.M, m.W); S = jelly.S; events(); sample(); }
+    if (!paused) { jelly.step(real * m.M, m.W); S = jelly.S; events(); sample(); stepMates(real * m.M, m.W); }
     xTarget = layer === 0 ? 0 : 1; GFX.st.x += (xTarget - GFX.st.x) * (1 - Math.exp(-real / 0.25)); if (layer) GFX.st.layer = layer; else if (GFX.st.x < 0.02) GFX.st.layer = 0;
     GFX.frame(paused ? 0 : real, now / 1000); placeLabels(); window.FRAMES = (window.FRAMES || 0) + 1;
     const open = innerWidth > 860 || $('panel').classList.contains('on');
@@ -240,13 +240,32 @@
   toggle('b-data', on => $('panel').classList.toggle('on', on)); toggle('b-cap', on => $('cap').classList.toggle('on', on));
   $('b-feed').addEventListener('click', () => { jelly.feed(); say('feed', 'A swarm of copepods drifts through.', 1); });
   const about = $('about'); if (about) { $('b-about').addEventListener('click', () => { about.classList.add('on'); about.querySelector('.x').focus(); }); about.querySelector('.x').addEventListener('click', () => { about.classList.remove('on'); $('b-about').focus(); }); about.addEventListener('click', e => { if (e.target === about) about.classList.remove('on'); }); }
-  const sliders = [['temp', 'dT', v => (P.Tsurf + v).toFixed(1) + ' °C'], ['sal', 'dS', v => (P.sal + v).toFixed(1)], ['prey', 'prey', v => '×' + v.toFixed(2)], ['turb', 'turb', v => '×' + v.toFixed(2)], ['moon', 'moon', v => v < 0.08 ? 'new' : v > 0.92 ? 'full' : (v * 100).toFixed(0) + ' %']];
+  const sliders = [['temp', 'dT', v => (P.Tsurf + v).toFixed(1) + ' °C'], ['sal', 'dS', v => (P.sal + v).toFixed(1)], ['prey', 'prey', v => '×' + v.toFixed(2)], ['turb', 'turb', v => '×' + v.toFixed(2)], ['flow', 'flow', v => v < 0.03 ? 'still' : '×' + v.toFixed(2)], ['moon', 'moon', v => v < 0.08 ? 'new' : v > 0.92 ? 'full' : (v * 100).toFixed(0) + ' %']];
   function syncSliders() { for (const [id, key, f] of sliders) { const el = $('s-' + id); el.value = jelly.set[key]; $('so-' + id).textContent = f(+el.value); } }
   for (const [id, key, f] of sliders) $('s-' + id).addEventListener('input', e => { jelly.set[key] = +e.target.value; $('so-' + id).textContent = f(+e.target.value); fieldAt = -1e9; });
+  /* company: more animals, each with its own pacemakers and body, keeping loosely together */
+  const mates = [], MAXM = 11;
+  function addMate() {
+    if (mates.length >= MAXM) { say('swarm', 'Twelve is as many as this page will draw.', 1); return; }
+    const k = mates.length, r = 0.22 + 0.16 * Math.sqrt(k + 1) + 0.1 * Math.random(), a = k * 2.39996 + Math.random() * 0.5, rel = [Math.cos(a) * r, (Math.random() - 0.5) * 0.45, Math.sin(a) * r];
+    const off = [S.pm[0] + rel[0], S.pm[1] + rel[1], S.pm[2] + rel[2]], J = JM.make({ seed: (Date.now() + k * 7919) % 99991 + 1, hour: S.hour, depth: Math.max(1.5, -S.p[1] - rel[1]), D: 0.045 + 0.04 * Math.random(), lite: true, off });
+    Object.assign(J.set, jelly.set); for (let i = 0; i < 900; i++) J.step(1 / 60, 1); off[0] -= J.S.pm[0]; off[1] -= J.S.pm[1]; off[2] -= J.S.pm[2];
+    mates.push({ J, rel }); GFX.addMate(J); syncSwarm();
+  }
+  function clearMates() { mates.length = 0; GFX.clearMates(); syncSwarm(); }
+  function stepMates(dt, W) {
+    for (const m of mates) { const J = m.J, s = J.S, b = s.bias; Object.assign(J.set, jelly.set);
+      for (let c = 0; c < 3; c++) b[c] = clamp((S.pm[c] + m.rel[c] - s.pm[c] - J.off[c]) * 1.6, -1.3, 1.3);
+      b[1] *= 0.5; J.step(dt, W); }
+  }
+  function syncSwarm() { $('swarm-n').textContent = mates.length ? (mates.length + 1) + ' animals. The panels follow the first.' : 'One animal.'; }
+  $('b-add').addEventListener('click', () => { addMate(); if (GFX.view.tdist < 0.75) GFX.view.tdist = 0.75; });
+  $('b-swarm').addEventListener('click', () => { const want = Math.min(MAXM, 8); let n = 0; const go = () => { if (mates.length < want && n++ < 12) { addMate(); setTimeout(go, 60); } }; go(); if (GFX.view.tdist < 1.15) GFX.view.tdist = 1.15; });
+  $('b-one').addEventListener('click', clearMates);
   function syncHold() { const b = $('b-hold'); b.setAttribute('aria-pressed', String(jelly.set.hold)); b.textContent = jelly.set.hold ? 'Staying near the surface' : 'Following the light down by day'; }
   $('b-hold').addEventListener('click', () => { jelly.set.hold = !jelly.set.hold; syncHold(); fieldAt = -1e9; }); syncHold();
-  $('b-reset').addEventListener('click', () => { Object.assign(jelly.set, { dT: 0, dS: 0, prey: 1, turb: 1, moon: 0.85 }); syncSliders(); fieldAt = -1e9; });
-  $('b-new').addEventListener('click', () => { const keep = Object.assign({}, jelly.set); jelly = JM.make({ seed: (Date.now() % 9973) + 1, hour: S.hour, depth: 12 }); Object.assign(jelly.set, keep); S = jelly.S; window.jelly = jelly; GFX.setJelly(jelly); resetLogs(); fieldAt = -1e9; say('new', 'A new medusa, seven centimetres across.', 1); });
+  $('b-reset').addEventListener('click', () => { Object.assign(jelly.set, { dT: 0, dS: 0, prey: 1, turb: 1, moon: 0.85, flow: 0.5 }); syncSliders(); fieldAt = -1e9; });
+  $('b-new').addEventListener('click', () => { clearMates(); const keep = Object.assign({}, jelly.set); jelly = JM.make({ seed: (Date.now() % 9973) + 1, hour: S.hour, depth: 12 }); Object.assign(jelly.set, keep); S = jelly.S; window.jelly = jelly; GFX.setJelly(jelly); resetLogs(); fieldAt = -1e9; say('new', 'A new medusa, seven centimetres across.', 1); });
   addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey) return; if (e.key >= '1' && e.key <= '6') setLayer(+e.key - 1); else if (e.key === ' ') { e.preventDefault(); setPaused(!paused); } else if (e.key === 'Escape') { if (about) about.classList.remove('on'); $('sea').classList.remove('on'); $('b-sea').setAttribute('aria-pressed', 'false'); } });
 
   /* looking round: drag, wheel, pinch; a tap on the bell is a touch */
