@@ -1103,7 +1103,16 @@ void main(){
   $('#l-ztip').onclick = () => { const sc = scene(); zoomTo(s.cut ? (AX + sc.tip[0]) / 2 : AX, s.cut ? (AY + sc.tip[1]) / 2 : AY, s.cut && sc.G.len > 120 ? 2.2 : 4.5); };
   $('#l-sect').onclick = e => { p.sect = !p.sect; press(e.currentTarget, p.sect); setTag(); };
   function setTag() { const a = p.animal === 'newt' ? 'newt' : 'adult frog'; $('#tag2').textContent = !GLP ? `Drawn view · ${a} forelimb in a dish of pond water` : p.sect ? `Cutaway · ${a} forelimb · drawn from textbook anatomy, simplified` : `Rendered view from above · ${a} forelimb in a dish of pond water`; }
-  function adapt(dt) { if (!GLP) return; slow = dt > .034 ? slow + 1 : Math.max(0, slow - 2); if (slow > 45 && quality > .75) { quality = Math.max(.75, quality - .25); slow = 0; } }
+  /* draw no more pixels than the stage shows, then trade sharpness for speed: aim for 50 frames a second, step down within a second, step back up when there is room */
+  let cap = 1.5, qs = 1, ema = 16, tLast = 0, badT = 0, goodT = 0, settle = 0, emaRef = 0, fails = 0, qsBefore = 1, locked = false, ceil = 1, ceilT = 0;
+  function fit() { const w = cv.getBoundingClientRect().width || 1100; const dpr = window.devicePixelRatio || 1; /* ordinary screens get a little extra to keep edges smooth; sharp screens do not need it */ cap = clamp(w * dpr / W * (dpr < 1.5 ? 1.3 : 1), .5, 1.5); quality = Math.max(.5, cap * qs); }
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(cv); addEventListener('resize', fit); fit();
+  function adapt() { if (!GLP) return; const now = performance.now(), raw = now - tLast, dt = Math.min(raw, 250); tLast = now; if (raw > 1500 || raw <= 0) { badT = goodT = 0; return; } ema += (dt - ema) * (dt > 100 ? .4 : .1);
+    if (settle > 0) { settle -= dt; if (settle <= 0 && emaRef) { /* if a lower resolution did not help, the browser is capping the frame rate: put the sharpness back */ if (ema > emaRef * .92) { if (++fails >= 2) { qs = qsBefore; locked = true; fit(); } } else fails = 0; emaRef = 0; } return; }
+    if (locked) return;
+    if (ema > 22 && cap * qs > .52) { goodT = 0; badT += dt; if (badT > 700) { if (!fails) qsBefore = qs; emaRef = ema; qs = Math.max(.5 / cap, qs * (ema > 40 ? .7 : .85)); ceil = qs; ceilT = now + 60000; settle = 1000; badT = 0; fit(); } }
+    else if (ema < 19 && qs < 1) { badT = 0; goodT += dt; if (goodT > 5000) { goodT = 0; const next = Math.min(1, qs / .85); if (next <= ceil + .001 || now > ceilT) { qs = next; settle = 1200; fit(); } } }
+    else { badT = Math.max(0, badT - dt); goodT = 0; } }
   /* —— chart —— */
   const ch = $('#ch2'), cx = ch.getContext('2d');
   function chart() { const w = 900, h = 450, L = 78, R = 78, T = 50, B = 62, pw = w - L - R, ph = h - T - B, newt = p.animal === 'newt', dmax = 40;
@@ -1153,7 +1162,7 @@ void main(){
   const tog = (id, key) => $(id).onclick = e => { p[key] = !p[key]; press(e.currentTarget, p[key]); };
   tog('#l-amil', 'amil'); tog('#l-nerve', 'nerve'); tog('#l-null', 'nul'); tog('#l-becker', 'becker');
   glInit(); if (!GLP) { glc.style.display = 'none'; $('.zoom').style.display = 'none'; buildBack(); skinTex = { newt: buildSkin('newt'), frog: buildSkin('frog'), pale: buildSkin('pale') }; } seedParts(); setTag(); clampView(); buildBands();
-  return { p, s, cut, step, draw, chart, hud, setAnimal, adapt, view, zoomTo, scene, gl: () => !!GLP, q: v => quality = v };
+  return { p, s, cut, step, draw, chart, hud, setAnimal, adapt, view, zoomTo, scene, gl: () => !!GLP, q: v => { quality = v; locked = true; }, stats: () => ({ quality, cap, qs, fps: 1000 / ema, locked }) };
 })();
 
 /* —— main loop: only draw a stage while it is on screen —— */
