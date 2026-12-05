@@ -542,7 +542,7 @@ const Wound = (() => {
   const junction = X => 268 + 16 * Math.sin(X * .045) + 8 * Math.sin(X * .11 + 1.3) + 4 * Math.sin(X * .23);
   const bed0 = dx => YC0 + DEPTH * Math.pow(Math.max(0, 1 - (dx / W0) ** 2), .62);
   const fillF = () => s.c < 1 ? 0 : sm(s.m / .85);            /* granulation tissue raises the bed once it is covered */
-  const bedY = dx => YC0 + DEPTH * (1 - .64 * fillF()) * Math.pow(Math.max(0, 1 - (dx / W0) ** 2), lerp(.62, .2, fillF()));
+  const bedY = dx => YC0 + DEPTH * (1 - .62 * fillF()) * Math.pow(Math.max(0, 1 - (dx / W0) ** 2), lerp(.62, .2, fillF()));
   const inWound = (X, Y, m = 0) => Math.abs(X - CX) < W0 + m && Y < bedY((X - CX) / (1 + m / W0)) + m;
   const p = { E: 50, lam: .35, old: false, amil: false, steer: true, speed: 6, play: true, layer: 'deep' };
   const s = { t: 0, c: 0, m: 0, cut: false };
@@ -621,7 +621,18 @@ const Wound = (() => {
     for (let i = 0; i < 420; i++) { const Y = YC0 + 10 + r() * DEPTH, X = CX - W0 + r() * W0 * 2, len = 30 + r() * 70, ph = r() * 6; g.strokeStyle = `rgba(${200 + r() * 40 | 0},${110 + r() * 50 | 0},${235},${.07 + r() * .12})`; g.lineWidth = .6 + r() * 1.3; g.beginPath(); for (let k = 0; k <= len; k += 5) { const py = Y + Math.sin(k * .09 + ph) * 1.8; k ? g.lineTo(X + k, py) : g.moveTo(X + k, py); } g.stroke(); }
     for (let i = 0; i < 26; i++) { const X = CX - W0 * .85 + r() * W0 * 1.7, Y = YC0 + 40 + r() * (DEPTH - 50), h = 16 + r() * 26; g.strokeStyle = 'rgba(255,92,80,.42)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(X - 4, Y + h); g.bezierCurveTo(X - 5, Y, X + 5, Y, X + 4, Y + h); g.stroke(); }
     for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(90,140,245,${.35 + r() * .4})`; g.beginPath(); g.ellipse(CX - W0 + r() * W0 * 2, YC0 + 20 + r() * DEPTH, 4 + r() * 3, 1.8 + r(), (r() - .5) * .8, 0, 6.283); g.fill(); }
-    g.restore(); }
+    g.restore();
+    /* feather the edge so the scar blends into the dermis around it */
+    const soft = mk(gran.width, gran.height), sx = soft.getContext('2d'); if ('filter' in sx) { sx.filter = `blur(${7 * S}px)`; sx.drawImage(gran, 0, 0); sx.filter = 'none'; sx.globalAlpha = .9; sx.setTransform(S, 0, 0, S, -(CX - 130) * S, -(YC0 - 30) * S); sx.save(); pathBed(sx, -12); sx.clip(); sx.setTransform(1, 0, 0, 1, 0, 0); sx.drawImage(gran, 0, 0); sx.restore(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, gran.width, gran.height); g.drawImage(soft, 0, 0); } }
+  /* healed epidermis: flat rows straight across, joined to the old skin at each side, no ridges */
+  const newJ = dx => { const e = junction(CX + Math.sign(dx || 1) * W0) - 3, mid = YC1 + 58; return mid + (e - mid) * Math.pow(Math.abs(dx) / W0, 5); };
+  const epiNew = mk(260 * S, 260 * S);
+  function buildEpi() { const g = epiNew.getContext('2d'), r = rng(2027); g.setTransform(S, 0, 0, S, -(CX - 130) * S, -(YC0 - 30) * S);
+    g.beginPath(); g.moveTo(CX - W0 - 1, YC1); g.lineTo(CX + W0 + 1, YC1); for (let d = W0 + 1; d >= -W0 - 1; d -= 3) g.lineTo(CX + d, newJ(clamp(d, -W0, W0))); g.closePath(); g.fillStyle = '#04141a'; g.fill();
+    const rows = 6; for (let k = 0; k < rows; k++) { const t = k / (rows - 1), w = lerp(6.4, 13.5, sm(t)), h = lerp(8.2, 3.1, t);
+      for (let X = CX - W0 - 4 + (k % 2) * w; X < CX + W0 + 6; X += w * 1.92) { const jx = X + (r() - .5) * w * .5, yb = newJ(clamp(jx - CX, -W0, W0)) - 7, Y = lerp(yb, YC1 + 4, Math.pow(t, .82)) + (r() - .5) * 2.2; cell(g, jx, Y, w, h, (r() - .5) * .25, r, k === 0 ? 1.15 : 1 - t * .25); } }
+    g.strokeStyle = 'rgba(255,215,130,.42)'; g.lineWidth = 1.4; g.beginPath(); for (let d = -W0 - 4; d <= W0 + 4; d += 3) d === -W0 - 4 ? g.moveTo(CX + d, newJ(clamp(d, -W0, W0))) : g.lineTo(CX + d, newJ(clamp(d, -W0, W0))); g.stroke(); }
+  const hornR = rng(61), hornL = Array.from({ length: 9 }, (_, k) => ({ a: .2 + hornR() * .22, w: 1.1 + hornR() * .7, k }));
   function drawWound(g, tsec) { const f = fillF(), scab = 1 - sm((s.m - .1) / .5);
     if (f > 0) g.drawImage(gran, CX - 130, YC0 - 30, 260, 260);
     g.save(); pathBed(g, f > 0 ? 0 : 3, bedY); g.clip(); g.fillStyle = '#060a14'; g.fillRect(CX - 130, YC0 - 30, 260, 260);
@@ -631,14 +642,17 @@ const Wound = (() => {
     /* cut edges */
     g.strokeStyle = `rgba(255,200,140,${.32 * (1 - f)})`; g.lineWidth = 1.3; g.beginPath(); for (let d = -W0; d <= W0; d += 3) d === -W0 ? g.moveTo(CX + d, YC0) : g.lineTo(CX + d, bedY(d)); g.lineTo(CX + W0, YC0); g.stroke();
     /* new epidermis: a tongue of cells along the bed from both edges, then more layers as it matures */
-    const extra = s.c >= 1 ? Math.min(6, Math.floor(s.m * 7.5)) : 0; let topY = [];
-    for (const side of [-1, 1]) { const set = tongue[side < 0 ? 0 : 1], n = set.length;
+    const extra = s.c >= 1 ? Math.min(6, Math.floor(s.m * 7.5)) : 0, mature = s.c >= 1 ? sm((s.m - .4) / .4) : 0;
+    g.save(); g.globalAlpha = 1 - mature;
+    if (mature < 1) for (const side of [-1, 1]) { const set = tongue[side < 0 ? 0 : 1], n = set.length;
       for (let i = 0; i < n; i++) { const q = (i + .5) / n; if (q > s.c) break; const d = side * W0 * (1 - q) * .985, sl = (bedY(d + 1) - bedY(d - 1)) / 2, nn = Math.hypot(sl, 1), nx = sl / nn, ny = -1 / nn, ang = Math.atan(sl);
         const lead = clamp((s.c - q) * 14, 0, 1), room = Math.max(1, Math.floor((bedY(d) - YC1 - 4) / 7.6)), layers = Math.min(room, 1 + (s.c - q > .25 ? 1 : 0) + extra);
         for (let l = 0; l < layers; l++) cell(g, CX + d + nx * (6 + l * 7.6), bedY(d) + ny * (6 + l * 7.6), 8.5, Math.max(3.2, 4.8 - l * .35), ang, rng(set[i].seed + l), .55 + .45 * lead);
-        topY.push([CX + d + nx * (10 + layers * 7.6), bedY(d) + ny * (10 + layers * 7.6)]); } }
+      } }
+    g.restore();
+    if (mature > 0) { g.save(); g.globalAlpha = mature; g.drawImage(epiNew, CX - 130, YC0 - 30, 260, 260); g.restore(); }
     /* a new dead outer layer forms last, and with it the barrier */
-    const horn = sm((s.m - .5) / .4); if (horn > 0 && topY.length) { topY.sort((a, b) => a[0] - b[0]); g.save(); g.fillStyle = `rgba(120,84,38,${.55 * horn})`; g.beginPath(); g.moveTo(CX - W0, YC0 + 1); topY.forEach(q => g.lineTo(q[0], Math.max(YC0 + 2, q[1]))); g.lineTo(CX + W0, YC0 + 1); g.closePath(); g.fill(); g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 5; k++) { g.strokeStyle = `rgba(255,${185 + k * 6},95,${.3 * horn})`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(CX - W0 - 4, YC0 + 2 + k * 2); topY.forEach(q => g.lineTo(q[0], Math.max(YC0 + 2, q[1]) - k * 1.9)); g.lineTo(CX + W0 + 4, YC0 + 2 + k * 2); g.stroke(); } g.restore(); }
+    const horn = sm((s.m - .62) / .33); if (horn > 0) { g.save(); g.globalCompositeOperation = 'lighter'; for (const L of hornL) { g.strokeStyle = `rgba(255,${180 + L.k * 4},90,${L.a * horn})`; g.lineWidth = L.w; g.beginPath(); for (let X = CX - W0 - 6; X <= CX + W0 + 6; X += 6) { const Y = YC0 + 1 + L.k * 1.9 + Math.sin(X * .06 + L.k) * 1.1 + Math.sin(X * .017 + L.k * 2) * 1.6; X === CX - W0 - 6 ? g.moveTo(X, Y) : g.lineTo(X, Y); } g.stroke(); } g.restore(); }
   }
   /* —— current: charges on closed loops, sampled along each loop by arc length —— */
   const pr = rng(31), PN = REDUCED ? 0 : 460; let parts = [];
@@ -701,7 +715,7 @@ const Wound = (() => {
     $('#l-1').textContent = `E = ${Eeff().toFixed(0)} mV · a = ${aFrac().toFixed(2)} · λ = ${p.lam.toFixed(2)} mm · U at the edge = ${(-Eeff() * (1 - aFrac())).toFixed(0)} mV`;
     $('#l-2').textContent = `field at the edge = ${fieldSurf().toFixed(0)} mV/mm · underneath ≈ ${fieldDeep().toFixed(0)} mV/mm · I′ = ${iEdge().toFixed(2)} µA per mm`;
     $('#l-3').textContent = `c = ${s.c.toFixed(2)} · D = ${direct().toFixed(2)} · closing at ${(12 * direct()).toFixed(1)} µm per hour`;
-    say.textContent = !s.cut ? 'Intact skin. The inside is positive, the surface negative, and no current flows sideways.' : s.c < .04 ? 'The cut short-circuits the battery. Current runs to the wound underneath, out through it, and back across the surface.' : s.c < 1 ? 'New cells crawl along the wound bed from both edges, underneath the clot. The leak narrows and the field weakens.' : s.m < .45 ? 'The bed is covered. New tissue fills the gap from below and the scab dries and lifts away.' : s.m < .97 ? 'The new skin thickens and grows its own dead outer layer. The last of the current fades.' : 'Healed. The barrier is whole and the current has stopped. A shallow scar remains.';
+    say.textContent = !s.cut ? 'Intact skin. The inside is positive, the surface negative, and no current flows sideways.' : s.c < .04 ? 'The cut short-circuits the battery. Current runs to the wound underneath, out through it, and back across the surface.' : s.c < 1 ? 'New cells crawl along the wound bed from both edges, underneath the clot. The leak narrows and the field weakens.' : s.m < .45 ? 'The bed is covered. New tissue fills the gap from below and the scab dries and lifts away.' : s.m < .97 ? 'The new skin thickens and grows its own dead outer layer. The last of the current fades.' : 'Healed. The skin runs straight across again, the barrier is whole and the current has stopped. Underneath is a young scar, which goes on remodelling for months.';
   }
   function step(dt) { if (!s.cut || !p.play) return; const dh = dt * p.speed; s.t += dh;
     if (s.c < 1) s.c = Math.min(1, s.c + 12 * direct() / L_BED * dh); else s.m = Math.min(1, s.m + (1 - s.m) * dh / 60 + dh / 260);
@@ -715,7 +729,7 @@ const Wound = (() => {
   const tog = (id, key) => $(id).onclick = e => { p[key] = !p[key]; press(e.currentTarget, p[key]); };
   tog('#w-old', 'old'); tog('#w-amil', 'amil'); tog('#w-steer', 'steer');
   $('#w-deep').onclick = () => { p.layer = 'deep'; press($('#w-deep'), true); press($('#w-surf'), false); }; $('#w-surf').onclick = () => { p.layer = 'surf'; press($('#w-deep'), false); press($('#w-surf'), true); };
-  build(); buildClot(); buildGran(); seedParts();
+  build(); buildClot(); buildGran(); buildEpi(); seedParts();
   return { p, s, cut, step, draw, chart, hud, setSpeed: v => { p.speed = v; $$('[data-ws]').forEach(o => press(o, +o.dataset.ws === v)); }, setOld: v => { p.old = v; press($('#w-old'), v); } };
 })();
 
