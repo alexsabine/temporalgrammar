@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The starship Golgonooza</title>
+<meta name="description" content="A starship collects you from the Museum's attic. On its bridge, a viewscreen the size of a house plays talks from the Active Inference Institute and New Scientist, and the deck reads each title aloud before it begins.">
+<link rel="canonical" href="https://www.temporalgrammar.ai/museum/starship.html">
+<meta name="author" content="Alexander Sabine">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f3ecd9;--ink:#1c2233;--gilt:#8a671a;--gold:#e6c77c;--cy:#8fe6e0;--deep:#0a1020}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#05070d;color:var(--ink);font-family:"IM Fell English","Iowan Old Style",Palatino,Georgia,serif;overflow:hidden}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab}
+#view:active{cursor:grabbing}
+.chip{background:rgba(243,236,217,.93);border:1px solid rgba(138,103,26,.5);box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.mast{position:fixed;left:16px;top:16px;padding:7px 14px 8px;display:flex;align-items:baseline;gap:12px;max-width:calc(100vw - 32px);z-index:6}
+.mast h1{margin:0;font-size:1.35rem;font-style:italic;font-weight:400}
+.mast p{margin:0;font-family:"IM Fell English SC",serif;font-size:.85rem;letter-spacing:.05em;color:#4a4f5e}
+.top{position:fixed;right:16px;top:16px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;z-index:6;max-width:calc(100vw - 32px)}
+.top button{font:inherit;color:var(--ink);cursor:pointer;padding:8px 14px 9px;min-height:40px;background:rgba(243,236,217,.93);border:1px solid rgba(138,103,26,.5);border-radius:0;font-family:"IM Fell English SC",serif;letter-spacing:.05em}
+.top button[aria-pressed=true],.top button[aria-current=true]{border-color:var(--gilt);color:var(--gilt);box-shadow:inset 0 0 0 1px var(--gilt)}
+body.intro .top button:not(#skip):not(#back),body.intro #deck{display:none}
+body:not(.intro) #skip{display:none}
+#hint{position:fixed;left:50%;top:74px;transform:translateX(-50%);padding:6px 16px 7px;color:#f3ecd9;background:rgba(8,12,24,.6);border:1px solid rgba(143,230,224,.45);font-style:italic;font-size:1.05rem;letter-spacing:.03em;pointer-events:none;text-align:center;max-width:calc(100vw - 24px);z-index:5;transition:opacity .6s}
+#cine{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+#cineFrame{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:#000;visibility:hidden;will-change:transform}
+#cineFrame iframe,#cineFrame video{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#000}
+#cine.hands #cineFrame{pointer-events:auto}
+#flash{position:fixed;inset:0;background:#eafcff;opacity:0;pointer-events:none;z-index:19}
+#fade{position:fixed;inset:0;background:#05070d;opacity:0;pointer-events:none;transition:opacity .7s ease;z-index:20}
+#fade.on{opacity:1}
+#fail{position:fixed;inset:0;display:grid;place-items:center;background:#f3ecd9;padding:24px;text-align:center;z-index:30}
+#fail div{max-width:560px}
+#about{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,calc(100vw - 32px));max-height:calc(100vh - 120px);overflow-y:auto;padding:20px 24px;z-index:9}
+#about[hidden],#fail[hidden],#deck[hidden],[hidden]{display:none!important}
+#aboutClose{position:absolute;right:8px;top:6px;border:0;background:none;font-size:1.4rem;cursor:pointer;color:var(--ink);padding:4px 10px}
+#about h2{margin:0 0 4px;font-weight:400;font-size:1.55rem;line-height:1.15}
+#about h3{margin:16px 0 6px;font-family:"IM Fell English SC",serif;font-weight:400;font-size:1rem;letter-spacing:.07em;color:var(--gilt)}
+#about p{line-height:1.42;margin:0 0 9px}
+/* the deck: a pane of dark glass with gilt and sea-green lines */
+#deck{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(860px,calc(100vw - 16px));z-index:7;color:#e8f3f4;
+  background:linear-gradient(rgba(14,22,40,.93),rgba(7,11,22,.96));border:1px solid rgba(143,230,224,.55);box-shadow:0 0 0 1px rgba(230,199,124,.25),0 10px 34px rgba(0,0,0,.6),inset 0 0 40px rgba(143,230,224,.06);padding:10px 12px 10px}
+#deck:before{content:"";position:absolute;left:10px;right:10px;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--cy),var(--gold),var(--cy),transparent)}
+#deck button,#deck a,#deck input{font:inherit;border-radius:0}
+#dkFold{position:absolute;right:-1px;top:-33px;min-height:32px;padding:4px 12px;font-family:"IM Fell English SC",serif!important;letter-spacing:.05em;cursor:pointer;color:var(--cy);background:rgba(10,16,32,.92);border:1px solid rgba(143,230,224,.55);border-bottom:0}
+.dk-head{display:flex;gap:6px;align-items:stretch;flex-wrap:wrap}
+.dk-tab{flex:0 1 auto;padding:6px 12px;min-height:36px;cursor:pointer;color:#b9d3d6;background:rgba(143,230,224,.06);border:1px solid rgba(143,230,224,.3);font-family:"IM Fell English SC",serif!important;letter-spacing:.05em}
+.dk-tab[aria-selected=true]{color:#0a1020;background:linear-gradient(#c8fbf5,#8fe6e0);border-color:#c8fbf5}
+#dkFind{flex:1 1 140px;min-width:110px;min-height:36px;padding:4px 10px;color:#e8f3f4;background:rgba(0,0,0,.35);border:1px solid rgba(230,199,124,.4);font-style:italic}
+#dkFind::placeholder{color:#8fa3ad}
+.dk-main{display:grid;grid-template-columns:1fr 132px;gap:10px;margin-top:8px}
+#dkList{height:148px;overflow-y:auto;border:1px solid rgba(143,230,224,.25);background:rgba(0,0,0,.3);scrollbar-color:#8fe6e0 transparent;scrollbar-width:thin;overscroll-behavior:contain}
+#dkList button{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:baseline;width:100%;text-align:left;padding:6px 10px;min-height:37px;border:0;border-bottom:1px solid rgba(143,230,224,.12);background:none;color:#cfe2e4;cursor:pointer;font-size:1rem}
+#dkList button b{font-weight:400;color:#6fb9b6;font-family:"IM Fell English SC",serif;font-size:.85rem}
+#dkList button span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#dkList button i{font-style:normal;color:#8fa3ad;font-size:.85rem}
+#dkList button[aria-selected=true]{background:linear-gradient(90deg,rgba(230,199,124,.24),rgba(230,199,124,.05));color:#fff3cf;box-shadow:inset 3px 0 0 var(--gold)}
+#dkList button.on b{color:var(--gold)}
+#dkList p{margin:14px;color:#8fa3ad;font-style:italic}
+.dk-side{display:flex;flex-direction:column;gap:6px}
+#dkGo{flex:1;cursor:pointer;color:#1a1305;background:radial-gradient(circle at 50% 35%,#fff1c2,#e6c77c 55%,#b98619);border:1px solid #fff1c2;font-family:"IM Fell English SC",serif!important;font-size:1.25rem;letter-spacing:.08em;box-shadow:0 0 18px rgba(230,199,124,.35)}
+#dkGo[aria-pressed=true]{color:#fff;background:radial-gradient(circle at 50% 35%,#e98a7a,#a8322a 60%,#6d1a15);border-color:#e98a7a;box-shadow:0 0 18px rgba(232,110,90,.35)}
+#dkClock{font-family:"IM Fell English SC",serif;font-size:.8rem;letter-spacing:.05em;color:#8fd0cc;text-align:center;border:1px solid rgba(143,230,224,.25);padding:4px 2px}
+#dkNow{margin:8px 2px 0;font-size:.98rem;line-height:1.3;color:#cfe2e4;min-height:1.3em}
+#dkNow b{font-weight:400;font-style:italic;color:var(--gold)}
+#dkBar{height:3px;margin-top:7px;background:rgba(143,230,224,.16)}
+#dkBar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cy),var(--gold))}
+.dk-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.dk-row button,.dk-row a{padding:4px 11px;min-height:34px;display:inline-flex;align-items:center;cursor:pointer;text-decoration:none;color:#d9ecee;background:rgba(143,230,224,.07);border:1px solid rgba(143,230,224,.35);font-family:"IM Fell English SC",serif!important;letter-spacing:.04em;font-size:.92rem}
+.dk-row button[aria-pressed=true]{color:#0a1020;background:linear-gradient(#c8fbf5,#8fe6e0)}
+.dk-row button:disabled{opacity:.4;cursor:default}
+.dk-row label{display:flex;align-items:center;gap:8px;flex:1;min-width:120px;font-family:"IM Fell English SC",serif;font-size:.85rem;letter-spacing:.05em;color:#b9d3d6}
+.dk-row input{flex:1;accent-color:#e6c77c;min-width:60px}
+#deck.folded .dk-head,#deck.folded .dk-main,#deck.folded .dk-row{display:none}
+#deck.folded #dkNow{margin-top:0}
+#deck button:focus-visible,#deck a:focus-visible,#deck input:focus-visible,.top button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.mast p{display:none}
+@media (min-width:1500px){.mast p{display:block}}
+@media (max-width:700px){.mast p{display:none}.mast{left:8px;top:8px;padding:4px 10px 5px}.mast h1{font-size:1.05rem}.top{top:46px;right:8px;left:8px;gap:5px;justify-content:flex-start}.top button{padding:4px 8px 5px;min-height:34px;font-size:.8rem;letter-spacing:.02em}#hint{top:132px;font-size:.9rem}
+  #deck{padding:8px}.dk-main{grid-template-columns:1fr 76px;gap:6px}#dkList{height:112px}#dkList button{grid-template-columns:24px 1fr auto;padding:5px 6px;font-size:.92rem;gap:5px}#dkGo{font-size:.95rem}#dkClock{font-size:.68rem}
+  .dk-tab{padding:4px 7px;font-size:.74rem;min-height:34px;letter-spacing:.02em;white-space:nowrap}#dkFind{min-height:34px;flex-basis:90px}.dk-row button,.dk-row a{padding:3px 8px;font-size:.8rem}.dk-row label{min-width:100%;order:9}#dkNow{font-size:.88rem}}
+@media (prefers-reduced-motion:reduce){#fade,#hint{transition:none}}
+</style>
+</head>
+<body class="intro">
+<canvas id="view" tabindex="0" aria-label="The bridge of a starship. A viewscreen the size of a house looks out on the stars. Use the buttons to take the chair and work the deck."></canvas>
+<div id="cine"><div id="cineFrame"></div></div>
+<header class="mast chip"><h1>The starship Golgonooza</h1><p>A chair · a deck · the stars</p></header>
+<nav class="top" aria-label="Starship"><button id="back" type="button">To the attic</button><button id="skip" type="button">Skip to the bridge</button><button id="pChair" type="button">The chair</button><button id="pDoor" type="button">The gallery</button><button id="pFoot" type="button">Under the screen</button><button id="pPort" type="button">The window</button><button id="soundBtn" type="button" aria-pressed="false">♪ Engines</button><button id="aboutBtn" type="button">About</button></nav>
+<div id="hint" role="status"></div>
+
+<section id="deck" hidden aria-label="Control deck">
+  <button id="dkFold" type="button" aria-expanded="true">Deck ▾</button>
+  <div class="dk-head"><div id="dkTabs" role="tablist" aria-label="Channel" style="display:flex;gap:6px;flex-wrap:wrap"></div><input id="dkFind" type="search" placeholder="Filter the listings" aria-label="Filter the listings" autocomplete="off"></div>
+  <div class="dk-main">
+    <div id="dkList" role="listbox" tabindex="0" aria-label="Listings. Arrow keys to choose, Enter to play."></div>
+    <div class="dk-side"><button id="dkGo" type="button" aria-pressed="false">Engage</button><div id="dkClock" aria-hidden="true"></div></div>
+  </div>
+  <p id="dkNow" aria-live="polite"></p>
+  <div id="dkBar" aria-hidden="true"><i></i></div>
+  <div class="dk-row">
+    <button id="dkPause" type="button">Pause</button><button id="dkBackw" type="button" aria-label="Back thirty seconds">−30 s</button><button id="dkFwd" type="button" aria-label="Forward thirty seconds">+30 s</button><button id="dkNext" type="button">Next</button>
+    <button id="dkVoice" type="button" aria-pressed="true" title="The deck reads the title aloud before each film">Voice</button>
+    <button id="dkAuto" type="button" aria-pressed="true" title="When a film ends, the next in the list begins">Carry on</button>
+    <button id="dkHands" type="button" aria-pressed="false" title="Lets you click YouTube’s own controls, captions included. Looking round is paused while it is on.">Player controls</button>
+    <a id="dkOut" target="_blank" rel="noopener">On YouTube ↗</a>
+    <label>Volume <input id="dkVol" type="range" min="0" max="100" value="80"></label>
+  </div>
+</section>
+
+<section id="about" class="chip" hidden>
+  <button id="aboutClose" type="button" aria-label="Close">×</button>
+  <h2>The starship Golgonooza</h2>
+  <p>A ship that calls at the Museum’s attic. It lifts you off the roof and carries you out past a ringed planet, and on its bridge the viewscreen is nearly thirteen metres wide. Golgonooza is William Blake’s name for the city of art that is always being built. It was made by Alexander Sabine with Claude.</p>
+  <h3>What plays</h3>
+  <p>Two channels from YouTube. The Active Inference Institute: talks from the 6th Applied Active Inference Symposium, November 2026, and the Museum’s own short film. New Scientist: the fifteen films the channel had most recently published on 5 December 2026. The last line of each list plays whatever that channel has uploaded since.</p>
+  <h3>The voice</h3>
+  <p>Before each film the deck reads its title aloud, using the speech voice built into your browser, so it will sound different on different machines, and a few browsers have none. “Voice” turns it off.</p>
+  <h3>How the picture gets on the screen</h3>
+  <p>YouTube’s player cannot be drawn inside a 3D scene, so it is laid over the page and bent, every frame, to the four corners of the viewscreen. Nothing is asked of YouTube until you press Engage; after that YouTube’s own terms apply. “Player controls” lets you click the player itself, for captions and quality.</p>
+  <h3>What it is not</h3>
+  <p>It is not a ship from any film or series: the design is the Museum’s own. Nothing here is astronomy either. The stars are scattered by rule, the planet is invented, and no ship travels like this. The instruments on the walls are decoration and measure nothing.</p>
+</section>
+<div id="flash"></div>
+<div id="fade" class="on"></div>
+<div id="fail" hidden><div><h2>The ship cannot come here</h2><p>It needs a browser with WebGL. <span id="failWhy"></span></p><p><a href="index.html#asabove">Back to the attic</a></p></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id), BACK = 'index.html#asabove';
+  const REDUCED = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const fail = why => { $('fail').hidden = false; $('failWhy').textContent = why || ''; $('fade').classList.remove('on'); };
+  if (!window.THREE) { fail('The drawing library did not load.'); return; }
+  const T = THREE, V3 = T.Vector3, PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, lerp = (a, b, u) => a + (b - a) * u;
+  let seed = 20261206; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+  /* ---------- the programme ---------- */
+  const AII = 'UCbPq2w41ZaJSWtpCq4BE6Dg', NS = 'UCt5OA3LingpZBeEyPYmputQ', ORIGIN = 'https://www.youtube-nocookie.com';
+  const CH = [
+    { name: 'Active Inference Institute', list: [
+      { file: 'films/two-museums.mp4', poster: 'img/tour.jpg', t: 'Two museums, one process', by: 'Alexander Sabine · a walk through this Museum, made for the symposium', len: '3 min' },
+      { id: 'bjsMPDY0gtk', t: 'FEP and Active Inference through the lens of Winnicott’s Potential Space', by: 'Alexander Sabine · 6th Applied Active Inference Symposium', len: '37:02' },
+      { id: '2JV08bgyJjg', t: 'Coordinating the Field', by: 'Active Inference Working Groups · 6th Symposium', len: '20:01' },
+      { id: '7hxWcEat7Z0', t: '6th Applied Active Inference Symposium, November 12–13, 2026', by: 'Active Inference Institute · the short introduction', len: '5:01' },
+      { id: '-v4IaFY9MZI', t: '6th Applied Active Inference Symposium, Day 1', by: 'The whole first day, as streamed', len: '9:21:30' },
+      { id: 'ccze9ay8D0o', t: '6th Applied Active Inference Symposium, Day 2', by: 'The whole second day, as streamed', len: '11:35:54' },
+      { id: 'sK37fIWrbDk', t: 'GNN in 2026: Generalized Notation Notation for Applied Active Inference', by: 'Daniel Friedman · 6th Symposium', len: '30:49' },
+      { id: 'orvfgAs-NVI', t: 'Active Inference Tutorial: Perspectives, Correlates, and Future Directions', by: 'Andrew Pashea · 6th Symposium', len: '23:56' },
+      { id: 'ZfvC56Cw7Fk', t: 'Active inference and design', by: 'Luca Possati · 6th Symposium', len: '1:18:01' },
+      { id: 'JrX_OHtTZY0', t: 'World Models, Part I: Introduction to World Modeling', by: 'Bradly Alicea · 6th Symposium', len: '49:41' },
+      { id: 'QeieXrXjOj8', t: 'World Models, Part II: Overview of the World Models Special Issue', by: 'Bradly Alicea · 6th Symposium', len: '27:09' },
+      { id: '1lk1Iz_Ph6g', t: 'World Models, Part III: Making World Models Accessible (Live Coding)', by: 'Bradly Alicea · 6th Symposium', len: '' },
+      { id: 'sAdgs6Treso', t: 'The Benefits of Circuit Convolution', by: 'Bradly Alicea · 6th Symposium', len: '1:00:53' },
+      { id: 'nlfqPQBA01M', t: 'From Minimal Model Systems to World Models', by: 'Jesse Parent & Avery Lim · 6th Symposium', len: '' },
+      { id: 'vdL25LCA2Ag', t: 'Seeing the System Together: Active Inference for Networks That Learn Together', by: 'Michael Lennon · 6th Symposium', len: '' },
+      { id: 'mR_IaGtp-yE', t: 'Realms of cognitive engagement in Active Inference', by: 'Colin Turfus & Don Trubshaw · 6th Symposium', len: '27:15' },
+      { id: '2p9E5gNoujo', t: 'The Mark of the Moral and the Shared Author Hypothesis', by: 'Montijn van Loo · 6th Symposium', len: '47:21' },
+      { id: 'KUBYfui6WHo', t: 'Solving the Relevance Problem: A General Relevance Criterion in Active Inference', by: 'Montijn van Loo · 6th Symposium', len: '21:15' },
+      { id: '7UsyyvoPwug', t: 'Unlocking Robotic Dexterity', by: 'Matthew Brown · 6th Symposium', len: '20:11' },
+      { id: 'FOcdRjuQ41c', t: 'NUMEN: Bare metal inference', by: 'Daniel Dragolich · 6th Symposium', len: '1:08:42' },
+      { id: '1K7yg7M385s', t: 'From Lived Experience to Mathematical Mapping', by: 'Xin Sun · 6th Symposium', len: '33:44' },
+      { id: 'yAPXw_deP40', t: 'Traffic Signs, Situated Cognition and Active Inference', by: 'Antonio Lucas-Alba & Héctor M. Manrique · 6th Symposium', len: '34:58' },
+      { id: 'Hef9pmb-BQM', t: 'Active Inference, Information, Human Evolution', by: 'Michael Walker & Héctor M. Manrique · 6th Symposium', len: '31:38' },
+      { id: '9rWvuoAWD0Y', t: 'Congruent Interaction Geometry', by: 'Paulo Santiago · 6th Symposium', len: '29:00' },
+      { id: 'ahu8b3fZGU8', t: 'What bounds the surprisal? Zones of Bounded Surprisal', by: 'Tao Gong & Hangjun Chu · 6th Symposium', len: '21:21' },
+      { id: 'GAmQEsobfPw', t: 'A Lexical T‑Maze for Active Inference', by: 'Ahmad Nazzal · 6th Symposium', len: '18:55' },
+      { id: 'DeXWDskwACc', t: 'Adaptive Prosociality Through Allostatic Regulation in Social Dynamics', by: 'Hyojun Choi · 6th Symposium', len: '30:52' },
+      { id: 'IF0gCvMtTG8', t: 'Stimming as a Temporary Homeostatic Buffer in Autism', by: 'Adrian-Stelian & Sebastian Diaconescu · 6th Symposium', len: '12:36' },
+      { id: '6dEU_PLd84U', t: 'Partner-Specific Affective Precision in Social Active Inference', by: 'Harshil Shah & Andrew Pashea · 6th Symposium', len: '4:20' },
+      { id: 'zlR3Q06OTZs', t: 'VAMAI: Active Inference for Training-Free UAV Navigation', by: 'Harshil Shah & Satyaki Maitra · 6th Symposium', len: '9:25' },
+      { id: 'vptnYVgUvUs', t: 'Welcome to the Active Inference Institute', by: 'The 2026 channel trailer', len: '' },
+      { id: 'jhIzOXA1ZFg', t: '2026 Quarterly Roundtable #4', by: 'Active Inference Institute · December 2026', len: '' },
+      { id: 'CODW2AeKm5w', t: 'Energy-Based Reasoners', by: 'Alexi Gladstone · ActInf GuestStream 115.2', len: '' },
+      { list: 'UU' + AII.slice(2), t: 'The whole channel, newest first', by: 'Whatever the Institute has uploaded most recently', len: 'live list' } ] },
+    { name: 'New Scientist', list: [
+      { id: 'js9Q337i6yI', t: 'Quantum Consciousness Is Not What You Think', by: 'Roger Penrose · New Scientist · 4 December 2026' },
+      { id: 'nyPgc-7EgLE', t: 'What happened to all the other human species?', by: 'New Scientist · 3 December 2026' },
+      { id: '5NpQNKdmZkI', t: 'How could we detect dark matter?', by: 'New Scientist · 2 December 2026' },
+      { id: 'xmBn3FweTQI', t: 'The Discovery That Rewrites the Fall of Neanderthals', by: 'New Scientist · 2 December 2026' },
+      { id: 'hq5uD9Fg5Cw', t: 'The overlooked longevity nutrients that may add years to your life', by: 'New Scientist · 30 November 2026' },
+      { id: '2TlVTPSECmo', t: 'What comes after the Large Hadron Collider?', by: 'New Scientist · 28 November 2026' },
+      { id: 'An_3yUfufT0', t: 'We’ve Been Wrong About AI and Consciousness', by: 'New Scientist · 28 November 2026' },
+      { id: 'Z9j4VFIJth8', t: 'This new pill could heal severe eczema', by: 'New Scientist · 27 November 2026' },
+      { id: '9I16Ce9_b38', t: 'Why do we shop impulsively?', by: 'New Scientist · 26 November 2026' },
+      { id: 'qtUg7R7MSH0', t: 'Where does the Standard Model fall short?', by: 'New Scientist · 26 November 2026' },
+      { id: 'rCxeHaWRKm8', t: 'The Universe Is Balanced on a Knife-Edge and Nobody Knows Why', by: 'New Scientist · 25 November 2026' },
+      { id: 'Z935QztrB3c', t: 'What would happen if a nuclear bomb exploded in space?', by: 'New Scientist · 23 November 2026' },
+      { id: 'HlJixWvf4mU', t: 'Chris Beckett on how sci-fi needs ‘surface plausibility’', by: 'The author of Dark Eden · New Scientist · 22 November 2026' },
+      { id: 'un0Kidx_1oA', t: 'What is sleep paralysis and how can you manage it?', by: 'New Scientist · 21 November 2026' },
+      { id: 'n4oNI1qQV1M', t: 'How do you spot an El Niño? Look at the fish', by: 'New Scientist · 20 November 2026' },
+      { list: 'UU' + NS.slice(2), t: 'The whole channel, newest first', by: 'Whatever New Scientist has uploaded most recently', len: 'live list' } ] } ];
+  CH.forEach(c => c.list.forEach(s => { s.len = s.len || ''; s.ch = c.name; }));
+  const NO_EMBED = location.protocol === 'file:' || !!window.CINEMA_NO_EMBED;
+  const watchUrl = s => s.file ? s.file : s.list ? 'https://www.youtube.com/playlist?list=' + s.list : 'https://www.youtube.com/watch?v=' + s.id;
+  const embedUrl = s => ORIGIN + '/embed/' + (s.list ? 'videoseries?list=' + s.list + '&' : s.id + '?') + 'autoplay=1&rel=0&playsinline=1&enablejsapi=1&cc_load_policy=1&origin=' + encodeURIComponent(location.origin);
+  const state = { place: 'chair', chan: 0, sel: 0, on: null, open: false, reading: false, playing: false, ended: false, api: false, hands: false, t: 0, dur: 0, vol: 80, voice: true, auto: true, find: '' };
+
+  /* ---------- renderer ---------- */
+  const canvas = $('view'); let renderer;
+  try { renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { fail(String(e.message || e)); return; }
+  renderer.setClearColor(0x05070d);
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .08, 6000);
+  const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.anisotropy = 4; return t; };
+  const lam = o => new T.MeshLambertMaterial(o), basic = o => new T.MeshBasicMaterial(o);
+  const add = (geo, m, x, y, z, parent) => { const b = new T.Mesh(geo, m); b.position.set(x || 0, y || 0, z || 0); (parent || scene).add(b); return b; };
+  const box = (w, h, d, m, x, y, z, parent) => add(new T.BoxGeometry(w, h, d), m, x, y, z, parent);
+  const FELL = '"IM Fell English",Georgia,serif', SC = '"IM Fell English SC","IM Fell English",Georgia,serif';
+
+  /* ---------- outside: stars by rule, a band of dust, a planet with a ring ---------- */
+  const skyU = { time: { value: 0 }, earth: { value: 0 } };
+  const sky = add(new T.SphereGeometry(4000, 48, 32), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: skyU,
+    vertexShader: 'varying vec3 vd; void main(){ vd = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `precision highp float; varying vec3 vd; uniform float time, earth;
+      float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+      float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+        return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      float fbm(vec3 p){ float a = .5, s = 0.; for (int i = 0; i < 5; i++){ s += a * n3(p); p = p * 2.03 + 7.1; a *= .5; } return s; }
+      vec3 stars(vec3 d, float sc, float thr, float sz){ vec3 p = d * sc, c = floor(p), f = fract(p) - .5; float h = h3(c); vec3 o = vec3(h3(c + 1.3), h3(c + 2.7), h3(c + 4.1)) - .5;
+        float b = step(thr, h) * smoothstep(sz, 0., length(f - o * .6)) * (.45 + .55 * h3(c + 9.)); b *= .8 + .2 * sin(time * (1. + 3. * h3(c + 3.)) + h * 40.);
+        return b * mix(vec3(.72, .84, 1.), vec3(1., .86, .7), h3(c + 5.)); }
+      void main(){ vec3 d = normalize(vd); vec3 col = vec3(.012, .016, .035);
+        float band = exp(-pow(dot(d, normalize(vec3(.35, .82, .3))) * 2.4, 2.)); float n = fbm(d * 2.6 + vec3(0., time * .003, 0.)), n2 = fbm(d * 5.5 + 3.);
+        col += band * mix(vec3(.22, .08, .34), vec3(.05, .3, .34), n2) * smoothstep(.3, .8, n) * 1.25;
+        col += band * vec3(.5, .34, .16) * pow(max(0., n - .5), 2.) * 2.2;
+        col += vec3(.09, .05, .14) * smoothstep(.45, .85, fbm(d * 1.4 - 2.)) * .5;
+        col += stars(d, 90., .78, .11) * 1.7 + stars(d, 190., .7, .14) * 1.1 + stars(d, 34., .9, .07) * 2.4 + band * stars(d, 320., .5, .2) * .5;
+        float hz = smoothstep(.3, -.02, d.y); col = mix(col, col * (1. - .9 * hz) + vec3(.035, .06, .13) * hz + vec3(.3, .16, .08) * pow(hz, 6.) * .5, earth);
+        gl_FragColor = vec4(col, 1.); }` }));
+  sky.frustumCulled = false; sky.renderOrder = -5;
+  const SUN = new V3(-.55, .35, .76).normalize();
+  const planet = add(new T.SphereGeometry(330, 64, 40), new T.ShaderMaterial({ uniforms: { sun: { value: SUN }, time: skyU.time },
+    vertexShader: 'varying vec3 vn, vp, vw; void main(){ vn = normalize(mat3(modelMatrix) * normal); vp = position; vw = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `precision highp float; varying vec3 vn, vp, vw; uniform vec3 sun; uniform float time;
+      float h(float x){ return fract(sin(x * 91.7) * 43758.5); } float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h(i), h(i + 1.), f); }
+      void main(){ float lat = vp.y / 330., lon = atan(vp.z, vp.x); float w = sin(lon * 3. + time * .02 + lat * 9.) * .012 + sin(lon * 7. - lat * 30.) * .006;
+        float b = n1((lat + w) * 16.) * .6 + n1((lat + w) * 47.) * .4; vec3 c = mix(vec3(.82, .62, .42), vec3(.36, .5, .58), b); c = mix(c, vec3(.95, .86, .7), smoothstep(.6, .9, n1((lat + w) * 9. + 4.)) * .6);
+        float l = max(0., dot(normalize(vn), sun)); l = pow(l, .8); float rim = pow(1. - max(0., dot(normalize(vn), normalize(cameraPosition - vw))), 3.);
+        gl_FragColor = vec4(c * (.03 + 1.05 * l) + vec3(.3, .5, .7) * rim * l * .5, 1.); }` }), -1250, 150, -620);
+  const ringT = canvasTex(512, 4, (g, w, h) => { for (let x = 0; x < w; x++) { const u = x / w, a = (u < .08 || (u > .52 && u < .58) || u > .97) ? 0 : (.25 + .6 * rnd()) * (u > .58 ? .55 : .9); g.fillStyle = 'rgba(' + [226 - u * 40, 200 - u * 30, 160 + u * 20].map(Math.round).join(',') + ',' + a.toFixed(3) + ')'; g.fillRect(x, 0, 1, h); } });
+  { const rg = new T.RingGeometry(420, 760, 128, 1), uv = rg.attributes.uv, ps = rg.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (Math.hypot(ps.getX(i), ps.getY(i)) - 420) / 340, .5);
+    const ring = add(rg, basic({ map: ringT, transparent: true, side: T.DoubleSide, depthWrite: false }), 0, 0, 0, planet); ring.rotation.x = -PI / 2 + .12; planet.rotation.z = .38; planet.rotation.x = .2; }
+  /* dust going by: slow at cruise, long white lines when the ship jumps */
+  const NS_ = 520, sp = new Float32Array(NS_ * 6), sd = []; for (let i = 0; i < NS_; i++) { const a = rnd() * PI * 2, r = 26 + rnd() * 240; sd.push({ x: Math.cos(a) * r, y: 5 + Math.sin(a) * r, z: -900 + rnd() * 1100, v: .6 + rnd() * .8 }); }
+  const streakG = new T.BufferGeometry(); streakG.setAttribute('position', new T.BufferAttribute(sp, 3));
+  const streakM = new T.LineBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: .5, depthWrite: false }), streaks = new T.LineSegments(streakG, streakM); streaks.frustumCulled = false; scene.add(streaks);
+  let warp = 0;
+  const stepStreaks = dt => { const sp_ = 6 + warp * 900, len = .25 + warp * 70; for (let i = 0; i < NS_; i++) { const s = sd[i]; s.z += sp_ * s.v * dt; if (s.z > 200) s.z -= 1100; const k = i * 6; sp[k] = sp[k + 3] = s.x; sp[k + 1] = sp[k + 4] = s.y; sp[k + 2] = s.z; sp[k + 5] = s.z - len * s.v; } streakG.attributes.position.needsUpdate = true; streakM.opacity = .35 + .6 * Math.min(1, warp); };
+
+  /* ---------- the bridge. Forward is -z. An angle a is measured from forward, clockwise seen from above. ---------- */
+  const R = 13, WH = 9.6, SCR = { w: 12.8, h: 7.2, z: -11.2, y: 5.9 }, SA = 31 * PI / 180, W0 = 38 * PI / 180, W1 = 118 * PI / 180, SILL = 1.55, LINT = 8.3;
+  const bridge = new T.Group(); scene.add(bridge);
+  scene.add(new T.HemisphereLight(0xa9c8ff, 0x1a1626, .62)); scene.add(new T.AmbientLight(0x8890a8, .32));
+  const topL = new T.PointLight(0xfff0d6, .8, 46, 1.6); topL.position.set(0, 9.2, 1); scene.add(topL);
+  const daisL = new T.PointLight(0x7fe3e0, .5, 16, 2); daisL.position.set(0, 2.6, 2.6); scene.add(daisL);
+  const screenL = new T.PointLight(0xcfe0ff, 0, 60, 1.4); screenL.position.set(0, 5.5, -7); scene.add(screenL);
+  const hullT = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#aeb6c6'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { g.fillStyle = 'rgba(' + (rnd() < .5 ? '255,255,255' : '40,50,80') + ',' + (rnd() * .035) + ')'; g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 30, 1); }
+    g.strokeStyle = 'rgba(40,50,80,.5)'; g.lineWidth = 3; for (let x = 0; x <= w; x += 128) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y <= h; y += 256) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } g.fillStyle = 'rgba(185,134,25,.8)'; g.fillRect(0, 250, w, 5); });
+  hullT.wrapS = hullT.wrapT = T.RepeatWrapping;
+  const M = { hull: lam({ map: hullT, side: T.DoubleSide }), dark: lam({ color: 0x232a3c }), darker: lam({ color: 0x141a28 }), gilt: lam({ color: 0xb98619, emissive: 0x3a2a08 }), seat: lam({ color: 0x1d5f66 }), cream: lam({ color: 0xd9d2bf }),
+    cy: basic({ color: 0x8fe6e0 }), warm: basic({ color: 0xfff0cf }), red: basic({ color: 0xff7a5a }) };
+  const wallSeg = (a0, a1, y0, y1, mat, r) => { const g = new T.CylinderGeometry(r || R, r || R, y1 - y0, Math.max(2, Math.ceil((a1 - a0) / .13)), 1, true, PI - a1, a1 - a0); return add(g, mat, 0, (y0 + y1) / 2, 0, bridge); };
+  const hullM = (a0, a1, y0, y1) => { const m = M.hull.clone(); m.map = hullT.clone(); m.map.needsUpdate = true; m.map.repeat.set((a1 - a0) * R / 4, (y1 - y0) / 6); return m; };
+  const wall = (a0, a1, y0, y1) => wallSeg(a0, a1, y0, y1, hullM(a0, a1, y0, y1));
+  wall(-SA, SA, 0, 2.2); wall(-SA, SA, 9.5, WH);                                   /* under and over the viewscreen */
+  [1, -1].forEach(s => { const A = (a, b, y0, y1) => s > 0 ? wall(a, b, y0, y1) : wall(-b, -a, y0, y1); A(SA, W0, 0, WH); A(W0, W1, 0, SILL); A(W0, W1, LINT, WH); A(W1, PI, 0, WH);
+    for (let k = 0; k <= 4; k++) { const a = s * (W0 + (W1 - W0) * k / 4); const rib = box(.34, LINT - SILL, .5, M.dark, Math.sin(a) * (R - .12), (SILL + LINT) / 2, -Math.cos(a) * (R - .12), bridge); rib.rotation.y = -a; const tr = box(.08, LINT - SILL, .08, M.gilt, Math.sin(a) * (R - .4), (SILL + LINT) / 2, -Math.cos(a) * (R - .4), bridge); tr.rotation.y = -a; } });
+  /* the roof: a shallow dome, ribs, and a ring of light */
+  { const dome = add(new T.SphereGeometry(R * 1.6, 48, 12, 0, PI * 2, 0, Math.asin(1 / 1.6)), lam({ color: 0x8e97ab, side: T.BackSide }), 0, WH - Math.sqrt(1.6 * 1.6 - 1) * R, 0, bridge);
+    for (let k = 0; k < 12; k++) { const a = k * PI / 6, rib = box(.22, .3, R - 2.6, M.dark, Math.sin(a) * (R + 2.4) / 2, WH + 1.55, -Math.cos(a) * (R + 2.4) / 2, bridge); rib.rotation.y = -a; rib.rotation.x = -.26; rib.rotation.order = 'YXZ'; }
+    const halo = add(new T.TorusGeometry(2.6, .09, 8, 64), M.warm, 0, WH + 2.9, 0, bridge); halo.rotation.x = PI / 2; const halo2 = add(new T.TorusGeometry(R - .35, .05, 6, 96), M.cy, 0, WH - .05, 0, bridge); halo2.rotation.x = PI / 2;
+    add(new T.CircleGeometry(2.5, 48), basic({ color: 0xfff6e0, transparent: true, opacity: .5 }), 0, WH + 2.95, 0, bridge).rotation.x = PI / 2; }
+  /* the floor: dark, inlaid with rings and a compass */
+  { const ft = canvasTex(1024, 1024, (g, w, h) => { g.fillStyle = '#1a2133'; g.fillRect(0, 0, w, h); const c = w / 2, u = w / (2 * R + .4); for (let i = 0; i < 5000; i++) { g.fillStyle = 'rgba(255,255,255,' + rnd() * .03 + ')'; g.fillRect(rnd() * w, rnd() * h, 2, 2); }
+      [[12.2, '#8fe6e0', 3], [9, '#b98619', 4], [6.2, '#3a4a6a', 2], [4.2, '#8fe6e0', 2]].forEach(([r, col, lw]) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.arc(c, c, r * u, 0, 7); g.stroke(); });
+      g.strokeStyle = 'rgba(185,134,25,.55)'; g.lineWidth = 2; for (let k = 0; k < 24; k++) { const a = k * PI / 12; g.beginPath(); g.moveTo(c + Math.cos(a) * 6.2 * u, c + Math.sin(a) * 6.2 * u); g.lineTo(c + Math.cos(a) * (k % 2 ? 9 : 12.2) * u, c + Math.sin(a) * (k % 2 ? 9 : 12.2) * u); g.stroke(); } });
+    add(new T.CircleGeometry(R + .2, 72), lam({ map: ft }), 0, 0, 0, bridge).rotation.x = -PI / 2; }
+  /* the dais and the chair */
+  const DZ = 2.6, DH = .45;
+  add(new T.CylinderGeometry(2.7, 2.95, DH, 48), M.dark, 0, DH / 2, DZ, bridge); { const e = add(new T.TorusGeometry(2.72, .04, 6, 64), M.cy, 0, DH + .01, DZ, bridge); e.rotation.x = PI / 2; add(new T.CircleGeometry(2.66, 48), lam({ color: 0x2b3550 }), 0, DH + .005, DZ, bridge).rotation.x = -PI / 2; }
+  const chair = new T.Group(); chair.position.set(0, DH, DZ); bridge.add(chair);
+  box(.9, .16, .9, M.seat, 0, .52, .1, chair); box(.7, .5, .7, M.darker, 0, .25, .1, chair); { const b = box(.9, 1.15, .16, M.seat, 0, 1.06, .56, chair); b.rotation.x = .12; box(.5, .28, .12, M.gilt, 0, 1.72, .66, chair).rotation.x = .12; }
+  [-1, 1].forEach(s => { box(.2, .5, .95, M.darker, s * .58, .62, .05, chair); const pad = add(new T.PlaneGeometry(.17, .5), basic({ color: s < 0 ? 0x8fe6e0 : 0xe6c77c }), s * .58, .876, -.12, chair); pad.rotation.x = -PI / 2; chair.userData[s < 0 ? 'padL' : 'padR'] = pad; });
+  /* the gallery at the back, its rail, and the door */
+  box(22, .9, 7, M.dark, 0, .45, 9.5, bridge); add(new T.PlaneGeometry(22, 7), lam({ color: 0x2b3550 }), 0, .905, 9.5, bridge).rotation.x = -PI / 2;
+  [-1, 1].forEach(s => { box(7.6, .06, .06, M.gilt, s * 5.4, 1.85, 6.05, bridge); box(7.6, .04, .04, M.gilt, s * 5.4, 1.4, 6.05, bridge); for (let k = 0; k < 5; k++) box(.05, .95, .05, M.darker, s * (1.6 + k * 1.9), 1.375, 6.05, bridge); });
+  for (let k = 0; k < 2; k++) box(2.2, .6 - k * .3, .5, M.dark, 0, (.6 - k * .3) / 2, 5.75 - k * .5, bridge);
+  { const dt = canvasTex(256, 512, (g, w, h) => { const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, '#fff6dc'); l.addColorStop(1, '#e6c77c'); g.fillStyle = '#1a2133'; g.fillRect(0, 0, w, h); g.fillStyle = l; g.fillRect(20, 20, w - 40, h - 20); g.fillStyle = '#1a2133'; g.fillRect(w / 2 - 2, 20, 4, h); g.fillStyle = '#8a671a'; g.font = '30px ' + SC; g.textAlign = 'center'; g.fillText('TO THE ATTIC', w / 2, 70); });
+    const d = add(new T.PlaneGeometry(1.7, 3.1), basic({ map: dt }), 0, .9 + 1.55, R - .32, bridge); d.rotation.y = PI; box(2.1, 3.4, .12, M.dark, 0, .9 + 1.6, R - .22, bridge); }
+  /* glass you can read: one drawing that moves, shared by every panel */
+  const live = document.createElement('canvas'); live.width = 512; live.height = 256; const lg = live.getContext('2d'), liveT = new T.CanvasTexture(live); liveT.anisotropy = 4;
+  const drawLive = t => { const g = lg, w = 512, h = 256; g.fillStyle = '#081222'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(143,230,224,.16)'; g.lineWidth = 1; for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y < h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    g.strokeStyle = '#8fe6e0'; g.lineWidth = 2.5; g.beginPath(); for (let x = 0; x <= 250; x += 4) { const y = 64 + Math.sin(x * .05 + t * 1.3) * 22 * Math.sin(x * .013 + t * .4) + Math.sin(x * .21 + t * 3) * 5; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    for (let i = 0; i < 14; i++) { const v = .2 + .8 * Math.abs(Math.sin(i * 1.7 + t * (0.6 + i * .07))); g.fillStyle = i % 4 ? '#e6c77c' : '#ff9a70'; g.fillRect(272 + i * 16, 112 - v * 90, 11, v * 90); }
+    g.strokeStyle = '#e6c77c'; g.lineWidth = 2; g.beginPath(); g.arc(92, 186, 52, 0, 7); g.stroke(); g.beginPath(); g.arc(92, 186, 30, 0, 7); g.stroke(); const a = t * .7; g.strokeStyle = '#8fe6e0'; g.beginPath(); g.moveTo(92, 186); g.lineTo(92 + Math.cos(a) * 52, 186 + Math.sin(a) * 52); g.stroke(); g.fillStyle = '#ff9a70'; g.beginPath(); g.arc(92 + Math.cos(a * .37 + 1) * 40, 186 + Math.sin(a * .37 + 1) * 40, 4, 0, 7); g.fill();
+    const N = [[200, 150], [260, 200], [320, 150], [380, 205], [440, 150], [260, 235], [380, 235]]; g.strokeStyle = 'rgba(143,230,224,.6)'; g.lineWidth = 1.5; [[0, 1], [1, 2], [2, 3], [3, 4], [1, 5], [3, 6], [0, 2], [2, 4]].forEach(([i, j]) => { g.beginPath(); g.moveTo(N[i][0], N[i][1]); g.lineTo(N[j][0], N[j][1]); g.stroke(); });
+    N.forEach((p, i) => { g.fillStyle = (Math.floor(t * 2 + i * 1.3) % 7 === 0) ? '#fff6dc' : i % 2 ? '#e6c77c' : '#8fe6e0'; g.beginPath(); g.arc(p[0], p[1], 7, 0, 7); g.fill(); }); liveT.needsUpdate = true; };
+  drawLive(0);
+  const liveM = (u0, u1, v0, v1) => { const t = liveT.clone(); t.needsUpdate = true; t.offset.set(u0, v0); t.repeat.set(u1 - u0, v1 - v0); panels.push(t); return basic({ map: t }); }, panels = [];
+  /* banks of instruments under the windows */
+  [1, -1].forEach(s => { const a0 = W0 - .03, a1 = W1 + .03, lo = s > 0 ? a0 : -a1, hi = s > 0 ? a1 : -a0; wallSeg(lo, hi, 0, 1.05, M.dark, R - 1.5);
+    const top = add(new T.RingGeometry(R - 1.5, R - .02, 40, 1, PI / 2 - hi, hi - lo), M.darker, 0, 1.05, 0, bridge); top.rotation.x = -PI / 2;
+    for (let k = 0; k < 6; k++) { const a = s * (W0 + .12 + k * (W1 - W0 - .24) / 5), p = add(new T.PlaneGeometry(1.5, .78), liveM(k % 2 ? .5 : 0, k % 2 ? 1 : .5, k % 3 ? 0 : .5, k % 3 ? .5 : 1), Math.sin(a) * (R - .78), 1.08 + .2, -Math.cos(a) * (R - .78), bridge); p.rotation.order = 'YXZ'; p.rotation.y = -a; p.rotation.x = -1.05; }
+    const e = add(new T.TorusGeometry(R - 1.5, .03, 6, 40, hi - lo), M.cy, 0, 1.06, 0, bridge); e.rotation.x = PI / 2; e.rotation.z = s > 0 ? -(PI / 2 - lo) - (hi - lo) + 0 : -(PI / 2 - lo) - (hi - lo); });
+  /* big glass on the back wall */
+  [-2.5, -1.5, 1.5, 2.5].forEach((k, i) => { const a = PI + k * .21, p = add(new T.PlaneGeometry(2.3, 2.3 * .5), liveM(0, 1, 0, 1), Math.sin(a) * (R - .2), 4.2, -Math.cos(a) * (R - .2), bridge); p.rotation.y = -a + PI; p.scale.set(1, 1.6, 1); box(2.5, 2.1, .1, M.darker, Math.sin(a) * (R - .14), 4.2, -Math.cos(a) * (R - .14), bridge).rotation.y = -a; });
+  /* the helm: two desks, two seats, two of the crew */
+  const crew = [];
+  [-1, 1].forEach(s => { const g = new T.Group(); g.position.set(s * 2.5, 0, -4.4); g.rotation.y = -s * .16; bridge.add(g);
+    box(1.9, .82, .7, M.dark, 0, .41, 0, g); box(1.9, .06, .9, M.darker, 0, .86, .06, g).rotation.x = .3; const p = add(new T.PlaneGeometry(1.7, .74), liveM(s < 0 ? 0 : .5, s < 0 ? .5 : 1, 0, 1), 0, .905, .07, g); p.rotation.x = -PI / 2 + .3; box(1.9, .03, .03, M.cy, 0, .78, .5, g);
+    box(.55, .12, .55, M.seat, 0, .5, 1.1, g); box(.3, .5, .3, M.darker, 0, .25, 1.1, g); box(.55, .7, .1, M.seat, 0, .95, 1.4, g);
+    const body = lam({ color: s < 0 ? 0x2a2f55 : 0x3a2a4a }); const torso = box(.44, .6, .26, body, 0, .88, 1.14, g); box(.46, .05, .27, M.gilt, 0, 1.12, 1.14, g); const head = add(new T.SphereGeometry(.125, 16, 12), lam({ color: s < 0 ? 0xc99a78 : 0x8a5f48 }), 0, 1.36, 1.12, g); add(new T.SphereGeometry(.13, 16, 8, 0, PI * 2, 0, 1.5), lam({ color: s < 0 ? 0x2a1c14 : 0x15100c }), 0, 1.375, 1.135, g); [-1, 1].forEach(q => box(.1, .1, .5, body, q * .25, .98, .88, g)); crew.push({ head, torso, ph: rnd() * 6 }); });
+  /* ---------- the viewscreen: an opening onto the stars with writing on it, until a film begins ---------- */
+  const fr = lam({ color: 0x10141f }); box(SCR.w + .7, .35, .5, fr, 0, SCR.y + SCR.h / 2 + .17, SCR.z, bridge); box(SCR.w + .7, .35, .5, fr, 0, SCR.y - SCR.h / 2 - .17, SCR.z, bridge); [-1, 1].forEach(s => box(.35, SCR.h + .7, .5, fr, s * (SCR.w / 2 + .17), SCR.y, SCR.z, bridge));
+  box(SCR.w + .8, .05, .05, M.gilt, 0, SCR.y - SCR.h / 2 - .02, SCR.z + .27, bridge); box(SCR.w + .8, .05, .05, M.gilt, 0, SCR.y + SCR.h / 2 + .02, SCR.z + .27, bridge);
+  for (let i = 0; i < 25; i++) add(new T.SphereGeometry(.045, 6, 6), i % 3 ? M.cy : M.warm, -SCR.w / 2 + i * SCR.w / 24, SCR.y - SCR.h / 2 - .2, SCR.z + .27, bridge);
+  const card = document.createElement('canvas'); card.width = 1280; card.height = 720; const cg = card.getContext('2d'), cardT = new T.CanvasTexture(card); cardT.anisotropy = 8;
+  const cardM = basic({ map: cardT, transparent: true, depthWrite: false }), screenMesh = add(new T.PlaneGeometry(SCR.w, SCR.h), cardM, 0, SCR.y, SCR.z, bridge);
+  const blackout = add(new T.PlaneGeometry(SCR.w, SCR.h), basic({ color: 0x000000 }), 0, SCR.y, SCR.z - .01, bridge); blackout.visible = false;
+  const wrap = (g, txt, x, y, maxW, lh, maxLines) => { const words = txt.split(' '); let line = '', n = 0; const out = []; for (const w of words) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; } out.push(line); const L = out.slice(0, maxLines); if (out.length > maxLines) L[maxLines - 1] += '…'; y -= (L.length - 1) * lh / 2; L.forEach((l, i) => g.fillText(l, x, y + i * lh)); return L.length; };
+  const selItem = () => { const l = shown(); return l[clamp(state.sel, 0, l.length - 1)] || null; };
+  function drawCard(tt) { const g = cg, w = 1280, h = 720, s = state.on || selItem(); g.clearRect(0, 0, w, h);
+    if (state.reading) { g.fillStyle = 'rgba(5,9,20,.82)'; g.fillRect(0, 0, w, h); }
+    g.strokeStyle = 'rgba(143,230,224,.75)'; g.lineWidth = 3; [[30, 30, 1, 1], [w - 30, 30, -1, 1], [30, h - 30, 1, -1], [w - 30, h - 30, -1, -1]].forEach(([x, y, a, b]) => { g.beginPath(); g.moveTo(x + a * 90, y); g.lineTo(x, y); g.lineTo(x, y + b * 90); g.stroke(); });
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(230,199,124,.95)'; g.font = '30px ' + SC; g.fillText('THE STARSHIP GOLGONOOZA', w / 2, 62);
+    if (!s) return cardT.needsUpdate = true;
+    if (state.reading) { g.fillStyle = '#8fe6e0'; g.font = '30px ' + SC; g.fillText((s.ch || '').toUpperCase(), w / 2, 205); g.fillStyle = '#fff6dc'; g.font = 'italic 74px ' + FELL; wrap(g, s.t, w / 2, 350, 1080, 86, 3); g.fillStyle = 'rgba(232,243,244,.85)'; g.font = '32px ' + FELL; wrap(g, s.by || '', w / 2, 520, 1080, 40, 1);
+      const t = tt || 0; for (let i = 0; i < 41; i++) { const v = state.voice ? 6 + 30 * Math.abs(Math.sin(i * .9 + t * 9) * Math.sin(i * .33 + t * 4)) : 4; g.fillStyle = i % 5 ? '#8fe6e0' : '#e6c77c'; g.fillRect(w / 2 - 41 * 7 + i * 14, 620 - v, 8, v * 2); } }
+    else { const l = g.createLinearGradient(0, h - 190, 0, h); l.addColorStop(0, 'rgba(5,9,20,0)'); l.addColorStop(1, 'rgba(5,9,20,.72)'); g.fillStyle = l; g.fillRect(0, h - 190, w, 190); g.fillStyle = '#8fe6e0'; g.font = '26px ' + SC; g.fillText((state.open ? '' : 'READY · ') + (s.ch || '').toUpperCase(), w / 2, h - 132); g.fillStyle = '#fff6dc'; g.font = 'italic 44px ' + FELL; wrap(g, s.t, w / 2, h - 82, 1100, 50, 1); g.fillStyle = 'rgba(230,199,124,.9)'; g.font = '24px ' + SC; g.fillText(state.place === 'chair' ? 'ENGAGE, AND THE DECK WILL READ THE TITLE' : 'TAKE THE CHAIR TO WORK THE DECK', w / 2, h - 38); }
+    cardT.needsUpdate = true; }
+
+  /* ---------- the ship from outside, and the roof it calls at: a place a long way below the bridge ---------- */
+  const P0 = new V3(0, -3000, 0), yard = new T.Group(); yard.position.copy(P0); scene.add(yard);
+  { const slate = lam({ color: 0x20242e }), wallm = lam({ color: 0x3a3630 }); const roofL = box(9, .25, 16, slate, -3.3, 1.2, 0, yard); roofL.rotation.z = .62; const roofR = box(9, .25, 16, slate, 3.3, 1.2, 0, yard); roofR.rotation.z = -.62;
+    box(13.4, 6, 15.6, wallm, 0, -4.4, 0, yard); const gab = new T.Shape(); gab.moveTo(-6.7, -1.4); gab.lineTo(0, 3.5); gab.lineTo(6.7, -1.4); gab.closePath(); add(new T.ShapeGeometry(gab), wallm, 0, 0, 7.81, yard);
+    const win = new T.Shape(); win.moveTo(-4.6, -1.3); win.lineTo(0, 2.1); win.lineTo(4.6, -1.3); win.closePath(); add(new T.ShapeGeometry(win), basic({ color: 0xffd58a }), 0, 0, 7.83, yard); [-2.3, 0, 2.3].forEach(x => box(.1, 3.5, .05, slate, x, .2, 7.86, yard)); box(9.4, .1, .05, slate, 0, -.2, 7.86, yard);
+    box(1, 2.6, 1, wallm, 3.6, 3.2, -3, yard); add(new T.CircleGeometry(900, 48), basic({ color: 0x06090f }), 0, -7.4, 0, yard).rotation.x = -PI / 2;
+    for (let i = 0; i < 26; i++) { const a = rnd() * 7, r = 22 + rnd() * 120, hh = 6 + rnd() * 9; add(new T.ConeGeometry(2 + rnd() * 2.5, hh, 7), basic({ color: 0x0a1210 }), Math.cos(a) * r, -7.4 + hh / 2, Math.sin(a) * r, yard); }
+    const lp = new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ color: 0xffc98a, size: 1.6, sizeAttenuation: true, transparent: true, opacity: .8 })), pp = []; for (let i = 0; i < 160; i++) { const a = rnd() * 7, r = 180 + rnd() * 650; pp.push(Math.cos(a) * r, -7 + rnd() * 2, Math.sin(a) * r); } lp.geometry.setAttribute('position', new T.Float32BufferAttribute(pp, 3)); yard.add(lp); }
+  const ship = new T.Group(); yard.add(ship);
+  { const hm = lam({ color: 0xc9d0dc }), dk = lam({ color: 0x4a5266 }), glow = basic({ color: 0x9ff4ee }), wt = canvasTex(256, 16, (g, w, h) => { g.fillStyle = '#c9d0dc'; g.fillRect(0, 0, w, h); for (let x = 4; x < w; x += 9) if (rnd() < .7) { g.fillStyle = rnd() < .8 ? '#fff2c8' : '#8fe6e0'; g.fillRect(x, 6, 4, 4); } }); wt.wrapS = T.RepeatWrapping; wt.repeat.set(6, 1);
+    const hull = add(new T.SphereGeometry(1, 40, 24), hm, 0, 0, 0, ship); hull.scale.set(9, 5, 34); const bandm = basic({ map: wt }); const band = add(new T.CylinderGeometry(8.6, 8.6, .8, 48, 1, true), bandm, 0, 0, -6, ship); band.rotation.x = PI / 2; band.scale.set(1, 1, .56);
+    const ringG = add(new T.TorusGeometry(30, 2.6, 14, 96), hm, 0, 0, 4, ship); const rw = wt.clone(); rw.needsUpdate = true; rw.repeat.set(24, 1); const rb = add(new T.TorusGeometry(30, 2.66, 4, 96), basic({ map: rw }), 0, 0, 4, ship); rb.scale.set(1, 1, .18);
+    for (let k = 0; k < 4; k++) { const a = k * PI / 2 + PI / 4, s = box(1.6, 24, 3, dk, Math.cos(a) * 18, Math.sin(a) * 18, 4, ship); s.rotation.z = a - PI / 2; }
+    [-1, 1].forEach(s => { const pod = add(new T.CylinderGeometry(2.2, 3, 22, 20), dk, s * 13, -1, 30, ship); pod.rotation.x = PI / 2; add(new T.CircleGeometry(2.8, 24), glow, s * 13, -1, 41.1, ship); box(10, 1, 4, dk, s * 8, -.6, 24, ship); });
+    add(new T.SphereGeometry(3.2, 24, 12, 0, PI * 2, 0, PI / 2), basic({ color: 0xbfeeff, transparent: true, opacity: .85 }), 0, 3.6, -14, ship);
+    const under = add(new T.CircleGeometry(3.4, 32), basic({ color: 0xeafcff }), 0, -5.02, 0, ship); under.rotation.x = PI / 2; ship.userData.under = under;
+    const beam = add(new T.CylinderGeometry(3.2, 9, 1, 32, 1, true), basic({ color: 0xbff6ff, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }), 0, 0, 0, yard); ship.userData.beam = beam;
+    const sl = new T.DirectionalLight(0xbfd4ff, .9); sl.position.set(-.4, 1, .5); scene.add(sl); }
+
+  /* ---------- where you can be ---------- */
+  const eyeChair = new V3(0, DH + 1.25, DZ - .05);
+  const PLACES = { chair: { pos: eyeChair, yaw: 0, pitch: .26, span: 2.9, say: 'The chair is yours. Choose a film on the deck and press Engage.' },
+    door: { pos: new V3(0, 2.62, 10.6), yaw: 0, pitch: .1, span: 1.5, say: 'The gallery, by the door to the attic.' },
+    foot: { pos: new V3(-3.2, 1.7, -6.2), yaw: -.35, pitch: .62, span: 2.2, say: 'Nearly thirteen metres wide. The crew at the helm are sitting down.' },
+    port: { pos: new V3(-9.6, 1.7, -2.4), yaw: 1.12, pitch: .22, span: 1.5, say: 'An invented planet, a long way off.' } };
+  const BTN = { chair: 'pChair', door: 'pDoor', foot: 'pFoot', port: 'pPort' };
+  const cur = { pos: eyeChair.clone(), yaw: 0, pitch: .26 }, fly = { on: false, t: 0, dur: 2.4, from: null, to: null };
+  let look = { yaw: 0, pitch: .26 };
+  const setHint = (txt, ms) => { const h = $('hint'); h.textContent = txt; h.style.opacity = 1; clearTimeout(setHint.t); setHint.t = setTimeout(() => { h.style.opacity = 0; }, ms || 7000); };
+  const go = (id, instant) => { const p = PLACES[id]; if (!p) return; const was = state.place; state.place = id; fly.from = { pos: cur.pos.clone(), yaw: cur.yaw, pitch: cur.pitch }; fly.to = p; fly.t = 0; fly.dur = (instant || REDUCED()) ? .001 : was === id ? .8 : 2.4; fly.on = true; look.yaw = p.yaw; look.pitch = p.pitch;
+    Object.keys(BTN).forEach(k => $(BTN[k]).setAttribute('aria-current', k === id ? 'true' : 'false')); $('deck').hidden = id !== 'chair' && !state.open; setHint(p.say); drawCard();
+    try { history.replaceState(null, '', '#' + id); } catch (e) {} };
+
+  /* ---------- the picture, bent to the screen ---------- */
+  const cine = $('cine'), frame = $('cineFrame'); let media = null, ping = 0, token = 0, hush = null;
+  const adj = m => [m[4] * m[8] - m[5] * m[7], m[2] * m[7] - m[1] * m[8], m[1] * m[5] - m[2] * m[4], m[5] * m[6] - m[3] * m[8], m[0] * m[8] - m[2] * m[6], m[2] * m[3] - m[0] * m[5], m[3] * m[7] - m[4] * m[6], m[1] * m[6] - m[0] * m[7], m[0] * m[4] - m[1] * m[3]];
+  const mm = (a, b) => { const c = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { let s = 0; for (let k = 0; k < 3; k++) s += a[3 * i + k] * b[3 * k + j]; c[3 * i + j] = s; } return c; };
+  const mv = (m, v) => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
+  const basis = q => { const m = [q[0], q[2], q[4], q[1], q[3], q[5], 1, 1, 1], v = mv(adj(m), [q[6], q[7], 1]); return mm(m, [v[0], 0, 0, 0, v[1], 0, 0, 0, v[2]]); };
+  const FW = 1280, FH = 720, SRC = adj(basis([0, 0, FW, 0, 0, FH, FW, FH])), inv = new T.Matrix4(), cv = new V3();
+  /* the screen's corners in page pixels: top left, top right, bottom left, bottom right. null when any is behind the eye. */
+  const quad = () => { camera.updateMatrixWorld(); inv.copy(camera.matrixWorld).invert(); const r = canvas.getBoundingClientRect(), hw = SCR.w / 2, hh = SCR.h / 2, out = [];
+    for (const c of [[-hw, hh], [hw, hh], [-hw, -hh], [hw, -hh]]) { cv.set(c[0], SCR.y + c[1], SCR.z + .02).applyMatrix4(inv); if (cv.z > -.5) return null; cv.applyMatrix4(camera.projectionMatrix); out.push(r.left + (cv.x + 1) / 2 * r.width, r.top + (1 - cv.y) / 2 * r.height); }
+    return out; };
+  const align = () => { const q = quad(); if (!q) { frame.style.visibility = 'hidden'; return; } const t = mm(basis(q), SRC); for (let i = 0; i < 9; i++) t[i] /= t[8];
+    frame.style.transform = 'matrix3d(' + [t[0], t[3], 0, t[6], t[1], t[4], 0, t[7], 0, 0, 1, 0, t[2], t[5], 0, t[8]].map(v => +v.toFixed(7)).join(',') + ')'; frame.style.visibility = 'visible'; };
+  const send = (func, args) => { if (media && media.tagName === 'IFRAME' && media.contentWindow) try { media.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), ORIGIN); } catch (e) {} };
+
+  /* the voice: the browser's own. It reads the channel, the title and the speaker, and only then does the film begin. */
+  const synth = ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) ? window.speechSynthesis : null; let voices = [];
+  const loadVoices = () => { try { voices = synth.getVoices() || []; } catch (e) { voices = []; } }; if (synth) { loadVoices(); try { synth.addEventListener('voiceschanged', loadVoices); } catch (e) {} }
+  const pickVoice = () => voices.find(v => /en[-_]GB/i.test(v.lang) && /female|libby|sonia|serena|kate|martha/i.test(v.name)) || voices.find(v => /en[-_]GB/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang)) || null;
+  const sayText = s => { const first = (s.by || '').split(' · ')[0], clean = x => x.replace(/[|]/g, ',').replace(/[‘’]/g, "'").replace(/#/g, 'number '); return clean(s.ch + '. ' + s.t + '.' + (first && first !== s.ch && !/^Whatever/.test(first) ? ' ' + first + '.' : '')); };
+  const speak = (txt, done) => { let over = false, tm = 0, tm2 = 0; const t0 = performance.now(), fin = () => { if (over) return; const wait = 2400 - (performance.now() - t0); if (wait > 0) { clearTimeout(tm2); tm2 = setTimeout(fin, wait); return; } over = true; clearTimeout(tm); done(); }, use = state.voice && synth;
+    tm = setTimeout(fin, use ? Math.min(16000, 3000 + txt.length * 100) : 2400);
+    if (use) try { synth.cancel(); const u = new SpeechSynthesisUtterance(txt), v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB'; u.rate = .95; u.pitch = .9; u.volume = clamp(state.vol / 100, 0, 1); u.onend = fin; u.onerror = fin; state.spoke = txt; synth.speak(u); } catch (e) {}
+    return () => { over = true; clearTimeout(tm); clearTimeout(tm2); try { if (synth) synth.cancel(); } catch (e) {} }; };
+
+  const stop = () => { token++; if (hush) { hush(); hush = null; } clearInterval(ping); if (media) { try { if (media.pause) media.pause(); } catch (e) {} media.remove(); media = null; } frame.style.visibility = 'hidden'; blackout.visible = false; state.open = state.playing = state.api = state.reading = state.ended = false; state.on = null; state.t = state.dur = 0; setHands(false); if (state.place !== 'chair') $('deck').hidden = true; drawCard(); paint(); };
+  const begin = s => { state.reading = false; state.playing = true; blackout.visible = true;
+    if (s.file) { const v = document.createElement('video'); v.src = s.file; if (s.poster) v.poster = s.poster; v.playsInline = true; v.setAttribute('playsinline', ''); v.controls = true; v.volume = state.vol / 100; v.addEventListener('play', () => { state.playing = true; paint(); }); v.addEventListener('pause', () => { state.playing = false; paint(); }); v.addEventListener('ended', () => { state.playing = false; ended(); }); v.addEventListener('timeupdate', () => { state.t = v.currentTime; state.dur = v.duration || 0; }); media = v; frame.appendChild(v); const pr = v.play(); if (pr && pr.catch) pr.catch(() => { state.playing = false; paint(); }); }
+    else { const f = document.createElement('iframe'); f.title = s.t; f.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen'); f.referrerPolicy = 'strict-origin-when-cross-origin'; f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin'); f.src = embedUrl(s);
+      f.addEventListener('load', () => { clearInterval(ping); let n = 0; const hello = () => { if (state.api || ++n > 20 || media !== f) { clearInterval(ping); return; } try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), ORIGIN); } catch (e) {} }; ping = setInterval(hello, 400); hello(); });
+      media = f; frame.appendChild(f); }
+    drawCard(); paint(); };
+  const play = s => { s = s || selItem(); if (!s) return;
+    if (NO_EMBED && !s.file) { window.open(watchUrl(s), '_blank', 'noopener'); return; }
+    stop(); const my = ++token; state.on = s; state.open = true; state.reading = true; $('deck').hidden = false; $('hint').style.opacity = 0; drawCard(); paint();
+    hush = speak(sayText(s), () => { hush = null; setTimeout(() => { if (my === token) begin(s); }, 280); }); };
+  const nextOf = s => { const c = CH.find(c => c.list.includes(s)); if (!c || s.list) return null; return c.list[c.list.indexOf(s) + 1] || null; };
+  function ended() { if (state.ended) return; state.ended = true; paint(); const n = state.on && nextOf(state.on); if (state.auto && n) { const my = token; setTimeout(() => { if (my === token) { selectItem(n); play(n); } }, 1200); } }
+  window.addEventListener('message', e => { if (e.origin !== ORIGIN || !media || e.source !== media.contentWindow) return; let d = e.data; try { if (typeof d === 'string') d = JSON.parse(d); } catch (x) { return; } if (!d) return; if (!state.api) { state.api = true; send('setVolume', [state.vol]); }
+    const info = d.info; if (!info || typeof info !== 'object') return; if (typeof info.currentTime === 'number') state.t = info.currentTime; if (typeof info.duration === 'number' && info.duration > 0) state.dur = info.duration;
+    if (typeof info.playerState === 'number') { const st = info.playerState, playing = st === 1 || st === 3; if (st === 0 && !state.on.list) { state.playing = false; ended(); } else if (playing !== state.playing || state.ended) { state.playing = playing; if (playing) state.ended = false; paint(); } } });
+  const toggle = () => { if (!media) return; if (media.tagName === 'VIDEO') { if (media.paused) media.play(); else media.pause(); } else { send(state.playing ? 'pauseVideo' : 'playVideo'); state.playing = !state.playing; paint(); } };
+  const seek = d => { if (!media) return; if (media.tagName === 'VIDEO') media.currentTime = Math.max(0, media.currentTime + d); else send('seekTo', [Math.max(0, state.t + d), true]); };
+  const setVol = v => { state.vol = v; if (media && media.tagName === 'VIDEO') media.volume = v / 100; else send('setVolume', [v]); };
+  function setHands(on) { state.hands = !!on && !!media; cine.classList.toggle('hands', state.hands); $('dkHands').setAttribute('aria-pressed', state.hands ? 'true' : 'false'); }
+
+  /* ---------- the deck ---------- */
+  const listEl = $('dkList'), tabsEl = $('dkTabs');
+  function shown() { const q = state.find.trim().toLowerCase(), l = CH[state.chan].list; return q ? l.filter(s => (s.t + ' ' + s.by).toLowerCase().includes(q)) : l; }
+  CH.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'dk-tab'; b.setAttribute('role', 'tab'); b.textContent = c.name; b.addEventListener('click', () => { state.chan = i; state.sel = 0; build(); }); tabsEl.appendChild(b); });
+  const mmss = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + s % 60).slice(-2); };
+  function build() { [...tabsEl.children].forEach((b, i) => b.setAttribute('aria-selected', i === state.chan ? 'true' : 'false')); listEl.textContent = ''; const l = shown(); state.sel = clamp(state.sel, 0, Math.max(0, l.length - 1));
+    if (!l.length) { const p = document.createElement('p'); p.textContent = 'Nothing in this channel’s list matches.'; listEl.appendChild(p); }
+    l.forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option'); b.tabIndex = -1; b.innerHTML = '<b></b><span></span><i></i>'; b.children[0].textContent = s.list ? '∞' : ('0' + (CH[state.chan].list.indexOf(s) + 1)).slice(-2); b.children[1].textContent = s.t; b.children[1].title = s.t + ' · ' + s.by; b.children[2].textContent = s.len; b.addEventListener('click', () => { if (state.sel === i && state.on !== s) play(s); else { state.sel = i; paint(); drawCard(); } }); listEl.appendChild(b); });
+    listEl.scrollTop = 0; paint(); drawCard(); }
+  function selectItem(s) { const c = CH.findIndex(c => c.list.includes(s)); if (c < 0) return; state.chan = c; state.find = ''; $('dkFind').value = ''; build(); state.sel = shown().indexOf(s); paint(); const b = listEl.children[state.sel]; if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' }); }
+  function paint() { const l = shown(); [...listEl.children].forEach((b, i) => { if (b.tagName !== 'BUTTON') return; b.setAttribute('aria-selected', i === state.sel ? 'true' : 'false'); b.classList.toggle('on', l[i] === state.on); });
+    const s = state.on || selItem(), now = $('dkNow'); now.textContent = ''; if (s) { const b = document.createElement('b'); b.textContent = (state.on ? (state.reading ? 'Reading the title · ' : state.ended ? 'Finished · ' : state.playing ? 'On the screen · ' : 'Paused · ') : 'Ready · ') + s.t; now.appendChild(b); now.appendChild(document.createTextNode(' ' + s.by + (s.len ? ' · ' + s.len : '') + (NO_EMBED && !s.file ? ' · opens on YouTube in a new tab' : ''))); }
+    const go_ = $('dkGo'); go_.textContent = state.open ? 'Stop' : 'Engage'; go_.setAttribute('aria-pressed', state.open ? 'true' : 'false'); go_.disabled = !s;
+    ['dkPause', 'dkBackw', 'dkFwd', 'dkHands'].forEach(id => { $(id).disabled = !media; }); $('dkNext').disabled = !(s && nextOf(s)); $('dkPause').textContent = media && !state.playing ? 'Resume' : 'Pause';
+    const o = $('dkOut'); if (s) { o.href = watchUrl(s); o.textContent = s.file ? 'Open the film ↗' : 'On YouTube ↗'; } }
+  listEl.addEventListener('keydown', e => { const n = shown().length; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); state.sel = clamp(state.sel + (e.key === 'ArrowDown' ? 1 : -1), 0, n - 1); paint(); drawCard(); const b = listEl.children[state.sel]; if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' }); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); play(); } });
+  $('dkFind').addEventListener('input', e => { state.find = e.target.value; state.sel = 0; build(); });
+  $('dkGo').addEventListener('click', () => { if (state.open) stop(); else play(); });
+  $('dkPause').addEventListener('click', toggle); $('dkBackw').addEventListener('click', () => seek(-30)); $('dkFwd').addEventListener('click', () => seek(30));
+  $('dkNext').addEventListener('click', () => { const n = nextOf(state.on || selItem()); if (!n) return; selectItem(n); if (state.open) play(n); });
+  $('dkVol').addEventListener('input', e => setVol(+e.target.value)); $('dkHands').addEventListener('click', () => setHands(!state.hands));
+  $('dkVoice').addEventListener('click', () => { state.voice = !state.voice; $('dkVoice').setAttribute('aria-pressed', state.voice ? 'true' : 'false'); if (!state.voice && synth) try { synth.cancel(); } catch (e) {} if (state.voice && !synth) setHint('This browser has no speech voice, so the deck will show the title without reading it.'); });
+  $('dkAuto').addEventListener('click', () => { state.auto = !state.auto; $('dkAuto').setAttribute('aria-pressed', state.auto ? 'true' : 'false'); });
+  $('dkFold').addEventListener('click', () => { const f = $('deck').classList.toggle('folded'); $('dkFold').textContent = f ? 'Deck ▴' : 'Deck ▾'; $('dkFold').setAttribute('aria-expanded', f ? 'false' : 'true'); });
+
+  /* ---------- the sound of the ship: a low hum made by rule ---------- */
+  const engines = (() => { let ac = null, gain = null, on = false;
+    const start = () => { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); gain = ac.createGain(); gain.gain.value = 0; gain.connect(ac.destination);
+      const n = ac.createBufferSource(), buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; n.buffer = buf; n.loop = true; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 150; const ng = ac.createGain(); ng.gain.value = .5; n.connect(lp); lp.connect(ng); ng.connect(gain); n.start();
+      [[48, .09], [72.3, .05], [96.4, .03]].forEach(([f, g]) => { const o = ac.createOscillator(), og = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(); o.frequency.value = f; og.gain.value = g; lfo.frequency.value = .07 + f * .001; lg.gain.value = g * .4; lfo.connect(lg); lg.connect(og.gain); o.connect(og); og.connect(gain); o.start(); lfo.start(); }); };
+    return { toggle() { on = !on; if (on) { start(); gain.gain.linearRampToValueAtTime(1, ac.currentTime + 1.5); } else if (gain) { const g = gain; g.gain.linearRampToValueAtTime(0, ac.currentTime + .6); setTimeout(() => g.disconnect(), 900); } return on; }, duck(k) { if (gain && on) gain.gain.linearRampToValueAtTime(k, ac.currentTime + .8); } }; })();
+  $('soundBtn').addEventListener('click', () => { let on = false; try { on = engines.toggle(); } catch (e) {} $('soundBtn').setAttribute('aria-pressed', on ? 'true' : 'false'); });
+
+  /* ---------- looking round ---------- */
+  let drag = null;
+  canvas.addEventListener('pointerdown', e => { if (intro.on) return; drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; try { canvas.setPointerCapture(e.pointerId); } catch (x) {} });
+  canvas.addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; const k = .0042 * camera.fov / 60; look.yaw += dx * k; look.pitch += dy * k; limit(); });
+  canvas.addEventListener('pointerup', () => { drag = null; }); canvas.addEventListener('pointercancel', () => { drag = null; });
+  const limit = () => { const p = PLACES[state.place]; look.yaw = clamp(look.yaw, p.yaw - p.span, p.yaw + p.span); look.pitch = clamp(look.pitch, -.6, 1.25); };
+  canvas.addEventListener('keydown', e => { const k = e.key; if (k === 'ArrowLeft') look.yaw += .09; else if (k === 'ArrowRight') look.yaw -= .09; else if (k === 'ArrowUp') look.pitch += .06; else if (k === 'ArrowDown') look.pitch -= .06; else return; e.preventDefault(); limit(); });
+  window.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('about').hidden) $('about').hidden = true; else if (intro.on) arrive(); else if (state.hands) setHands(false); else if (state.open) stop(); } });
+  Object.keys(BTN).forEach(k => $(BTN[k]).addEventListener('click', () => go(k)));
+  $('aboutBtn').addEventListener('click', () => { $('about').hidden = !$('about').hidden; }); $('aboutClose').addEventListener('click', () => { $('about').hidden = true; });
+  let leaving = false; $('back').addEventListener('click', () => { if (leaving) return; leaving = true; stop(); $('fade').classList.add('on'); setTimeout(() => { location.href = BACK; }, REDUCED() ? 0 : 720); });
+
+  /* ---------- being collected: the ship comes down over the attic roof, a light, and then the bridge ---------- */
+  const intro = { on: false, t: 0 }, flash = $('flash'), A0 = new V3(-320, 330, -1000), A1 = new V3(0, 78, -6), camI = new V3(14, -3.6, 95), tgt = new V3();
+  function arrive() { intro.on = false; document.body.classList.remove('intro'); yard.visible = false; bridge.visible = planet.visible = streaks.visible = true; skyU.earth.value = 0; warp = REDUCED() ? 0 : 1.3; go('chair', true); setHint('Welcome aboard. The chair is yours: choose a film on the deck and press Engage.', 9000); flash.style.transition = 'opacity 1.4s ease'; flash.style.opacity = 0; }
+  function pickup() { intro.on = true; intro.t = 0; document.body.classList.add('intro'); yard.visible = true; bridge.visible = planet.visible = streaks.visible = false; skyU.earth.value = 1; $('deck').hidden = true; setHint('The attic roof, at night. Something is coming.', 5000); }
+  $('skip').addEventListener('click', () => { if (intro.on) arrive(); });
+  const stepIntro = dt => { intro.t += dt; const t = intro.t, u = 1 - Math.pow(1 - clamp(t / 5.4, 0, 1), 3); ship.position.lerpVectors(A0, A1, u); ship.position.y += Math.sin(t * 1.3) * .4 * u; ship.rotation.y = lerp(.9, .25, u); ship.rotation.z = lerp(.25, 0, u);
+    const b = clamp((t - 5.2) / 1.2, 0, 1), beam = ship.userData.beam; beam.visible = b > 0; if (b > 0) { const top = ship.position.y - 5, bot = -6; beam.scale.set(1, top - bot, 1); beam.position.set(ship.position.x, (top + bot) / 2, ship.position.z); beam.material.opacity = b * (.42 + .06 * Math.sin(t * 30)); }
+    if (t > 5.2 && !intro.said) { intro.said = true; setHint('Stand still.', 3000); }
+    tgt.copy(ship.position).multiplyScalar(clamp(.3 + u * .12, 0, .42)).add(P0); tgt.y += 2; camera.position.copy(P0).add(camI); camera.position.y += b * b * 3; camera.lookAt(tgt);
+    const f = clamp((t - 6.5) / .9, 0, 1); flash.style.transition = 'none'; flash.style.opacity = f * f; if (t > 7.5) arrive(); };
+
+  /* ---------- the frame ---------- */
+  let last = performance.now(), t = 0, dpr = 1, slow = 0, liveAt = 0, lastClock = '';
+  const shift = { w: 1, h: 1, v: -1, cur: 0 };
+  const fit = () => { const w = innerWidth, h = innerHeight; dpr = Math.min(window.devicePixelRatio || 1, slow > 2 ? 1 : 1.75); renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h;
+    const hf = 66 * PI / 180, vf = 2 * Math.atan(Math.tan(hf / 2) / camera.aspect) * 180 / PI; camera.fov = clamp(vf, 50, 92); shift.w = w; shift.h = h; shift.v = -1; camera.updateProjectionMatrix(); };
+  addEventListener('resize', fit);
+  const euler = new T.Euler(0, 0, 0, 'YXZ');
+  const frameFn = now => { requestAnimationFrame(frameFn); const dt = Math.min(.1, (now - last) / 1000); last = now; if (document.hidden) return; t += dt; skyU.time.value = t;
+    if (dt > .05 && now > 6000) { slow += dt; if (slow > 2 && dpr > 1) fit(); }
+    if (intro.on) { if (shift.v !== 0) { shift.v = 0; shift.cur = 0; camera.setViewOffset(shift.w, shift.h, 0, 0, shift.w, shift.h); camera.updateProjectionMatrix(); } stepIntro(dt); sky.position.copy(camera.position); renderer.render(scene, camera); return; }
+    if (fly.on) { fly.t += dt / fly.dur; const u = ease(fly.t); cur.pos.lerpVectors(fly.from.pos, fly.to.pos, u); if (fly.t >= 1) fly.on = false; }
+    const k = 1 - Math.pow(.0015, dt); cur.yaw += (look.yaw - cur.yaw) * k; cur.pitch += (look.pitch - cur.pitch) * k;
+    { const dk = $('deck'), want = (!dk.hidden && state.place === 'chair') ? Math.min(shift.h * .3, dk.offsetHeight * .5) : 0; shift.cur += (want - shift.cur) * Math.min(1, dt * 4); const v = Math.round(shift.cur); if (v !== shift.v) { shift.v = v; camera.setViewOffset(shift.w, shift.h, 0, v, shift.w, shift.h); camera.updateProjectionMatrix(); } }
+    camera.position.copy(cur.pos); euler.set(cur.pitch, cur.yaw, 0); camera.quaternion.setFromEuler(euler); sky.position.copy(camera.position);
+    warp += (0 - warp) * (1 - Math.pow(.45, dt)); if (warp < .002) warp = 0; stepStreaks(dt); planet.rotation.y += dt * .004;
+    if (t - liveAt > .2) { liveAt = t; drawLive(t); panels.forEach(p => { p.needsUpdate = true; }); const d = new Date(), c = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2) + (media ? ' · ' + mmss(state.t) + (state.dur ? ' / ' + mmss(state.dur) : '') : ''); if (c !== lastClock) { lastClock = c; $('dkClock').textContent = c; } $('dkBar').firstChild.style.width = (state.dur ? clamp(state.t / state.dur, 0, 1) * 100 : 0) + '%'; }
+    if (state.reading) drawCard(t);
+    crew.forEach(c => { c.head.rotation.y = Math.sin(t * .31 + c.ph) * .35; c.head.position.y = 1.36 + Math.sin(t * .9 + c.ph) * .004; });
+    const lit = !!media && state.playing; screenMesh.visible = !media; screenL.intensity += ((lit ? .55 + .1 * Math.sin(t * 7.3) * Math.sin(t * 2.1) : 0) - screenL.intensity) * .08; topL.intensity += ((lit ? .32 : .8) - topL.intensity) * .04;
+    chair.userData.padL.material.color.setHex(state.open ? 0xffd27a : 0x8fe6e0);
+    renderer.render(scene, camera);
+    if (media) align(); };
+  fit(); build();
+  const h0 = (location.hash || '').slice(1);
+  if (PLACES[h0] || REDUCED()) { arrive(); if (PLACES[h0]) go(h0, true); warp = 0; flash.style.opacity = 0; } else pickup();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { drawCard(); });
+  setInterval(() => { if (state.open) engines.duck(state.playing ? .2 : 1); }, 1500);
+  requestAnimationFrame(now => { last = now; frameFn(now); setTimeout(() => $('fade').classList.remove('on'), 120); });
+  window.Starship = { state, CH, go, play, stop, quad, camera, look, cur, intro, arrive, shown, sayText };
+})();
+</script>
+</body>
+</html>
