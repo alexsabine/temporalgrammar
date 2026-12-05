@@ -84,6 +84,16 @@ a{color:var(--primary);text-underline-offset:3px} a:hover{color:var(--primary-de
 .bench .zoom .btn{min-height:30px;font-size:12px;padding:0 10px;background:rgba(3,8,18,.72);backdrop-filter:blur(6px)}
 .bench .zoom .btn[aria-pressed="true"]{background:rgba(20,70,66,.9)}
 @media(max-width:700px){#limb .stage{margin-bottom:48px}.zoom{top:calc(100% + 9px);left:10px;right:10px;max-width:none;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto}.bench .zoom .btn{white-space:nowrap;flex:none}}
+.time{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 20px;align-items:center;padding:12px 16px;border-top:1px solid var(--stage-line);background:#050d1a}
+.time .now b{display:block;font:700 28px/1.05 var(--display);color:#fff;font-variant-numeric:tabular-nums;min-width:6.4em;letter-spacing:-.02em}
+.time .now span{font:500 11px/1.3 var(--mono);color:var(--glow);text-transform:uppercase;letter-spacing:.08em}
+.bands{display:flex;height:22px;gap:2px}
+.bands span{flex-basis:0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:500 10px/22px var(--mono);padding:0 6px;background:rgba(255,255,255,.06);color:var(--stage-soft)}
+.bands span.on{background:rgba(94,234,212,.2);color:var(--glow)}
+.track input{width:100%;margin:8px 0 5px;display:block;accent-color:#5eead4}
+.weeks{position:relative;height:15px;font:500 10px/15px var(--mono);color:var(--stage-soft)}
+.weeks span{position:absolute;transform:translateX(-50%);white-space:nowrap}.weeks span:first-child{transform:none}
+@media(max-width:700px){.time{grid-template-columns:1fr}.time .now b{font-size:24px}.bands span:not(.on){padding:0;color:transparent}}
 .say{position:absolute;left:14px;right:14px;bottom:12px;font:500 clamp(12px,1.25vw,14.5px)/1.4 var(--display);color:#dcebf7;text-shadow:0 1px 8px #000;pointer-events:none;max-width:70ch}
 .ctl{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;padding:14px 16px;border-top:1px solid var(--stage-line);background:var(--stage-2)}
 .bench .btn{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);color:var(--stage-ink);min-height:38px;font-size:13px;padding:0 13px}
@@ -323,6 +333,8 @@ section[id],div[id]{scroll-margin-top:76px}
         <div class="zoom" role="group" aria-label="View"><button class="btn" id="l-sect" aria-pressed="false">Look inside</button><button class="btn" id="l-ztip">Zoom to the tip</button><button class="btn" id="l-zin" aria-label="Zoom in">+</button><button class="btn" id="l-zout" aria-label="Zoom out">−</button><button class="btn" id="l-zall">Whole limb</button></div>
         <span class="tag" id="tag2"></span>
         <p class="say" id="say2" aria-live="polite"></p></div>
+      <div class="time"><div class="now"><b id="t-day">Before the cut</b><span id="t-week">drag the bar to move through time</span></div>
+        <div class="track"><div class="bands" id="t-bands"></div><input type="range" id="l-scrub" min="0" max="40" step="0.1" value="0" aria-label="Day after amputation"><div class="weeks" id="t-weeks" aria-hidden="true"></div></div></div>
       <div class="ctl">
         <button class="btn primary" id="l-cut">Amputate</button>
         <button class="btn" id="l-play" aria-pressed="true">Pause</button>
@@ -851,7 +863,7 @@ const Limb = (() => {
     return [v * v * v * s0[0] + 3 * v * v * t * c1[0] + 3 * v * t * t * c2[0] + t * t * t * e[0], v * v * v * s0[1] + 3 * v * v * t * c1[1] + 3 * v * t * t * c2[1] + t * t * t * e[1]]; }
 
   /* —— WebGL stage: the limb is a signed-distance solid, ray-marched and lit under water —— */
-  const view = { cx: 640, cy: 320, k: 1 }, MAXC = 16, glc = $('#cv2g');
+  const view = { cx: 640, cy: 320, k: 1 }, MAXC = 16, glc = $('#cv2g'); let glKey = '', glTick = 0;
   let gl = null, GLP = null, quality = 1.5, slow = 0; const U = {};
   try { gl = glc.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); } catch (e) { gl = null; }
   const FS = `#version 300 es
@@ -859,7 +871,7 @@ precision highp float;
 out vec4 O;
 uniform vec2 uRes; uniform vec3 uView; uniform float uT;
 uniform int uN; uniform vec4 uCa[16]; uniform vec4 uCb[16]; uniform vec4 uCm[16];
-uniform vec2 uA, uU;
+uniform vec2 uA, uU; uniform vec4 uBB;
 uniform float uR,uCut,uFrog,uSect,uHeal,uCap,uDay,uLen,uShape,uHand,uPig,uBlock;
 const vec3 LD=vec3(.2996,-.5193,.7989);
 vec3 S(float r,float g,float b){return pow(vec3(r,g,b),vec3(2.2));}
@@ -940,14 +952,16 @@ vec3 section(vec3 p,float ds,float ca){vec2 q=p.xy;float pl=dot(q-uA,uU);AXI a=a
 vec3 skinCol(vec3 p,inout vec3 N,float pl,out float pale){
   vec3 g=vec3(vn(p*.55+vec3(5.,0.,0.)),vn(p*.55+vec3(0.,5.,0.)),vn(p*.55+vec3(0.,0.,5.)))-.5;
   float wr=uCut*smoothstep(-3.,10.,pl);
-  vec3 on=mix(S(.25,.27,.11),S(.40,.37,.16),fbm(p*.018));
-  vec3 v=vor(p/8.);float speck=(1.-smoothstep(.13,.22,v.x))*step(.5,v.z);vec3 v2=vor(p/3.1+9.);
-  vec3 onb=on*(.86+.28*v2.x);on=mix(onb,S(.04,.04,.03),speck*.9);
-  vec3 ofb=mix(S(.27,.36,.17),S(.42,.40,.21),fbm(p*.012+4.))*(.9+.2*vn(p*.5));
-  vec3 vf=vor(p/72.+2.);float jit=(fbm(p*.045)-.5)*.2-vf.z*.08;float on_=step(.25,vf.z);
-  float sp=(1.-smoothstep(.31,.34,vf.x+jit))*on_;float halo=smoothstep(.33,.36,vf.x+jit)*(1.-smoothstep(.40,.46,vf.x+jit))*on_;
-  vec3 of=mix(ofb,S(.62,.68,.40),halo*.32);of=mix(of,S(.11,.13,.07),sp*.9);
-  vec3 old=mix(on,of,uFrog);float fz=smoothstep(2.5,6.,2.4*uView.z);vec3 vc=vor(p/2.4+1.);old*=1.-.3*fz*(1.-smoothstep(.03,.14,vc.y-vc.x));old*=1.+.12*fz*(vc.z-.5);
+  vec3 old,onb=vec3(0.),ofb=vec3(0.);
+  if(uFrog<.5){vec3 on=mix(S(.25,.27,.11),S(.40,.37,.16),fbm(p*.018));
+    vec3 v=vor(p/8.);float speck=(1.-smoothstep(.13,.22,v.x))*step(.5,v.z);vec3 v2=vor(p/3.1+9.);
+    onb=on*(.86+.28*v2.x);old=mix(onb,S(.04,.04,.03),speck*.9);}
+  else{ofb=mix(S(.27,.36,.17),S(.42,.40,.21),fbm(p*.012+4.))*(.9+.2*vn(p*.5));
+    vec3 vf=vor(p/72.+2.);float jit=(fbm(p*.045)-.5)*.2-vf.z*.08;float on_=step(.25,vf.z);
+    float sp=(1.-smoothstep(.31,.34,vf.x+jit))*on_;float halo=smoothstep(.33,.36,vf.x+jit)*(1.-smoothstep(.40,.46,vf.x+jit))*on_;
+    old=mix(ofb,S(.62,.68,.40),halo*.32);old=mix(old,S(.11,.13,.07),sp*.9);}
+  float fz=smoothstep(2.5,6.,2.4*uView.z);
+  if(fz>0.){vec3 vc=vor(p/2.4+1.);old*=1.-.3*fz*(1.-smoothstep(.03,.14,vc.y-vc.x));old*=1.+.12*fz*(vc.z-.5);}
   float x=clamp(pl/max(uLen+uR*uHand,1.),0.,1.);
   vec3 pn=S(.94,.78,.72);float ves=pow(1.-abs(2.*fbm(p*.03+3.)-1.),22.)*(1.-smoothstep(.45,.9,x));pn=mix(pn,S(.78,.30,.30),ves*.4);
   pn=mix(S(.72,.30,.30),pn,smoothstep(.8,5.,uDay));
@@ -963,12 +977,13 @@ void main(){
   vec3 rd=normalize(vec3(-.30*uU,-1.));
   float zf=-uR*1.42,z0=uR*1.6;
   vec3 ro=vec3(w,0.)-rd*(z0/(-rd.z));
-  float tmax=(z0-zf)/(-rd.z),t=0.,d=0.;bool hit=false;
-  for(int i=0;i<72;i++){d=map(ro+rd*t);if(d<.25){hit=true;break;}t+=d;if(t>tmax)break;}
+  float tmax=(z0-zf)/(-rd.z),t=0.,d=0.;bool hit=false;float mg=uR*.7;
+  bool near=w.x>uBB.x-mg&&w.y>uBB.y-mg&&w.x<uBB.z+mg&&w.y<uBB.w+mg;
+  if(near)for(int i=0;i<72;i++){d=map(ro+rd*t);if(d<.25){hit=true;break;}t+=d;if(t>tmax)break;}
   vec3 col;
   if(hit){vec3 p=ro+rd*t;map(p);float dU=smin(gO,gN,uR*.22),gor=gOr,gn=gN;float pl=dot(p.xy-uA,uU);
-    float e=.7/sqrt(uView.z);vec2 h=vec2(e,0.);
-    vec3 N=normalize(vec3(map(p+h.xyy)-map(p-h.xyy),map(p+h.yxy)-map(p-h.yxy),map(p+h.yyx)-map(p-h.yyx)));
+    float e=.7/sqrt(uView.z);vec2 h=vec2(1.,-1.);
+    vec3 N=normalize(h.xyy*map(p+h.xyy*e)+h.yyx*map(p+h.yyx*e)+h.yxy*map(p+h.yxy*e)+h.xxx*map(p+h.xxx*e));
     float ca=caust(p.xy/430.+p.z*.0004,uT*.3);
     if(uSect>.5&&p.z>-.8&&dU<-.3){col=section(p,-dU,ca);}
     else{vec3 alb;float pale=0.;bool face=uCut>.5&&abs(pl)<1.2&&gor<-1.&&gn>.6;
@@ -986,7 +1001,8 @@ void main(){
       col+=pow(max(dot(N,Hh),0.),50.)*.09*(.5+ca);
       col+=pow(1.-max(dot(N,V),0.),3.)*S(.25,.55,.55)*.10;
       col+=pale*S(.95,.35,.30)*.20*pow(1.-max(N.z,0.),1.5);}}
-  else{vec3 p=ro+rd*tmax;float dl=map(p);float sh=1.;
+  else{vec3 p=ro+rd*tmax;float sh=1.,dl=400.;
+    if(p.x>uBB.x-340.&&p.y>uBB.y-120.&&p.x<uBB.z+120.&&p.y<uBB.w+340.)dl=map(p);
     if(dl<300.){float tt=6.;for(int i=0;i<16;i++){float hh=map(p+LD*tt);sh=min(sh,7.*hh/tt);tt+=clamp(hh,5.,40.);if(sh<.02||tt>360.)break;}sh=clamp(sh,0.,1.);}
     float ao=mix(.5,1.,smoothstep(0.,60.,dl));
     float ca=caust(p.xy/430.,uT*.3);
@@ -999,11 +1015,12 @@ void main(){
     const vs = sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'), fs = sh(gl.FRAGMENT_SHADER, FS); if (!vs || !fs) return;
     const pg = gl.createProgram(); gl.attachShader(pg, vs); gl.attachShader(pg, fs); gl.linkProgram(pg); if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) { console.warn(gl.getProgramInfoLog(pg)); return; }
     gl.useProgram(pg); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const loc = gl.getAttribLocation(pg, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ['uRes', 'uView', 'uT', 'uN', 'uCa', 'uCb', 'uCm', 'uA', 'uU', 'uR', 'uCut', 'uFrog', 'uSect', 'uHeal', 'uCap', 'uDay', 'uLen', 'uShape', 'uHand', 'uPig', 'uBlock']) U[n] = gl.getUniformLocation(pg, n);
+    for (const n of ['uRes', 'uView', 'uT', 'uN', 'uCa', 'uCb', 'uCm', 'uA', 'uU', 'uBB', 'uR', 'uCut', 'uFrog', 'uSect', 'uHeal', 'uCap', 'uDay', 'uLen', 'uShape', 'uHand', 'uPig', 'uBlock']) U[n] = gl.getUniformLocation(pg, n);
     GLP = pg; glc.addEventListener('webglcontextlost', e => { e.preventDefault(); GLP = null; }); }
   const fa = new Float32Array(MAXC * 4), fb = new Float32Array(MAXC * 4), fm = new Float32Array(MAXC * 4);
   function renderGL(tsec, sc) { const w = Math.round(W * quality), h = Math.round(H * quality); if (glc.width !== w) { glc.width = w; glc.height = h; } gl.viewport(0, 0, w, h);
     const n = Math.min(MAXC, sc.C.length); for (let i = 0; i < n; i++) { const c = sc.C[i]; fa.set([c[0], c[1], c[2], c[6]], i * 4); fb.set([c[3], c[4], c[5], c[7]], i * 4); fm.set([c[8], c[9], 0, 0], i * 4); }
+    let bx0 = 1e5, by0 = 1e5, bx1 = -1e5, by1 = -1e5; for (let i = 0; i < n; i++) { const c = sc.C[i], r = Math.max(c[2], c[5]); bx0 = Math.min(bx0, c[0] - r, c[3] - r); by0 = Math.min(by0, c[1] - r, c[4] - r); bx1 = Math.max(bx1, c[0] + r, c[3] + r); by1 = Math.max(by1, c[1] + r, c[4] + r); } gl.uniform4f(U.uBB, bx0, by0, bx1, by1);
     gl.uniform2f(U.uRes, w, h); gl.uniform3f(U.uView, view.cx, view.cy, view.k); gl.uniform1f(U.uT, REDUCED ? 0 : tsec % 3600); gl.uniform1i(U.uN, n); gl.uniform4fv(U.uCa, fa); gl.uniform4fv(U.uCb, fb); gl.uniform4fv(U.uCm, fm);
     gl.uniform2f(U.uA, AX, AY); gl.uniform2f(U.uU, Math.cos(sc.ang), Math.sin(sc.ang)); gl.uniform1f(U.uR, sc.R); gl.uniform1f(U.uCut, s.cut ? 1 : 0); gl.uniform1f(U.uFrog, p.animal === 'frog' ? 1 : 0); gl.uniform1f(U.uSect, p.sect ? 1 : 0);
     gl.uniform1f(U.uHeal, sc.heal); gl.uniform1f(U.uCap, sc.cap); gl.uniform1f(U.uDay, Math.max(0, s.day)); gl.uniform1f(U.uLen, sc.G.len); gl.uniform1f(U.uShape, sc.G.shape); gl.uniform1f(U.uHand, sc.G.hand); gl.uniform1f(U.uPig, sc.G.pig); gl.uniform1f(U.uBlock, s.cut && s.outcome === 'blocked' && p.animal === 'newt' ? 1 : 0);
@@ -1036,7 +1053,7 @@ void main(){
     if (!GLP) { view.k = 1; view.cx = 640; view.cy = 320; } const k = view.k, zs = Math.pow(k, .6);
     const sx = X => (X - view.cx) * k + 640, sy = Y => (Y - view.cy) * k + 320, world = () => x.setTransform(S * k, 0, 0, S * k, S * (640 - view.cx * k), S * (320 - view.cy * k)), screen = () => x.setTransform(S, 0, 0, S, 0, 0);
     x.setTransform(1, 0, 0, 1, 0, 0);
-    if (GLP) { x.clearRect(0, 0, W * S, H * S); renderGL(tsec, sc); } else { x.drawImage(back, 0, 0); screen(); drawLimb(x, tsec); }
+    if (GLP) { x.clearRect(0, 0, W * S, H * S); /* the water only needs 30 frames a second: redraw the 3D layer on alternate frames unless something moved */ const key = `${view.cx}|${view.cy}|${view.k}|${s.day}|${s.cut}|${p.animal}|${p.sect}|${quality}`; if (key !== glKey || (glTick++ & 1)) { glKey = key; renderGL(tsec, sc); } } else { x.drawImage(back, 0, 0); screen(); drawLimb(x, tsec); }
     const tipX = sc.tip[0], tipY = sc.tip[1], J = Jcore(), Jall = Jstump(), inside = p.sect && !!GLP;
     world();
     if (s.cut && Math.abs(Jall) > .2) { x.save(); x.globalCompositeOperation = 'lighter'; const inten = clamp(Math.abs(Jall) / 50, 0, 2.2), vis = Math.min(PN, PN * clamp(inten, .04, 1) | 0), rev = Jall < 0;
@@ -1105,11 +1122,20 @@ void main(){
   const say = $('#say2');
   function stageName() { const d = s.day, newt = p.animal === 'newt'; if (!s.cut) return 'Intact limb'; if (d < 1) return 'Open wound'; if (!newt) return d < 12 ? 'Skin closing over' : 'Healed stump, scar'; if (s.outcome === 'blocked') return d < 6 ? 'Wound covered' : 'Regeneration arrested'; return d < 5 ? 'Wound covered' : d < 12 ? 'Blastema forming' : d < 22 ? 'Cone, growing out' : d < 32 ? 'Hand plate, digits budding' : s.outcome === 'small' ? 'Small, incomplete limb' : 'New limb'; }
   function hud() { const J = Jcore(), Ja = Jstump();
-    $('#o-na').textContent = `${p.na.toFixed(1)} mM`; $('#r-day').textContent = s.cut ? s.day.toFixed(s.day < 10 ? 1 : 0) : '–'; $('#r-stage').textContent = stageName();
+    clock(); $('#o-na').textContent = `${p.na.toFixed(1)} mM`; $('#r-day').textContent = s.cut ? s.day.toFixed(s.day < 10 ? 1 : 0) : '–'; $('#r-stage').textContent = stageName();
     $('#r-j').innerHTML = `${J >= 0 ? '' : '−'}${Math.abs(J).toFixed(Math.abs(J) < 10 ? 1 : 0)}<small>µA/cm² ${!s.cut ? '' : J >= 0 ? 'out' : 'in'}</small>`; $('#r-jin').innerHTML = `${(Math.abs(Ja) * .04).toFixed(1)}<small>µA/cm²</small>`;
     $('#l-4').textContent = `J_peak = ${p.animal === 'newt' ? 50 : 30} · s(Na) = ${sNa().toFixed(2)} · k = ${kMod().toFixed(2)} · g(t) = ${s.cut ? gT(s.day).toFixed(2) : '–'} · J = ${Ja.toFixed(1)} µA/cm²`;
     $('#l-5').textContent = p.animal === 'frog' ? `whole stump ${Ja.toFixed(1)} µA/cm² · middle ${J.toFixed(1)} µA/cm²` : 'Switch the stage to the adult frog to see this applied.';
     say.textContent = !s.cut ? (p.animal === 'newt' ? 'A newt forelimb in a dish of pond water, seen from above.' : 'An adult frog forelimb in a dish of pond water, seen from above.') : s.day < 1 ? 'The cut end is a hole in the skin battery. Current pours out of it into the water.' : p.animal === 'frog' ? (s.day < 12 ? 'The frog drives current too, but most of it leaks sideways under the skin. Thick skin grows over the end.' : 'Healed over with a scar. No blastema formed.') : s.outcome === 'blocked' && s.day > 6 ? 'With the current reduced, this animal did not form a blastema.' : s.day < 5 ? 'A thin sheet of cells has covered the wound. The current still flows through it.' : s.day < 12 ? 'A blastema gathers under the wound skin. The current falls away and briefly reverses.' : s.day < 32 ? 'The blastema grows into a cone, then a flat hand plate. The current is long gone.' : 'A small new limb, still pale. It keeps growing and darkening for weeks after this.'; }
+  /* the timeline under the stage: day, week and stage, and a bar to drag */
+  let scrubbing = false, bands = [];
+  function buildBands() { const newt = p.animal === 'newt'; bands = !newt ? [[0, 1, 'Open wound'], [1, 12, 'Skin closing over'], [12, 40, 'Healed stump, scar']] : s.cut && s.outcome === 'blocked' ? [[0, 1, 'Open'], [1, 6, 'Wound covered'], [6, 40, 'Regeneration arrested']] : [[0, 1, 'Open'], [1, 5, 'Covered'], [5, 12, 'Blastema forming'], [12, 22, 'Cone, growing out'], [22, 32, 'Hand plate, digits budding'], [32, 40, s.cut && s.outcome === 'small' ? 'Small, incomplete limb' : 'New limb']];
+    $('#t-bands').innerHTML = bands.map(b => `<span style="flex-grow:${b[1] - b[0]}" title="${b[2]}: day ${b[0]} to ${b[1]}">${b[2]}</span>`).join(''); }
+  $('#t-weeks').innerHTML = [0, 7, 14, 21, 28, 35].map((d, i) => `<span style="left:${d / 40 * 100}%">${i ? 'week ' + i + ' ends' : 'day 0'}</span>`).join('');
+  function clock() { const d = s.day; $('#t-day').textContent = s.cut ? `Day ${d.toFixed(d < 10 ? 1 : 0)}` : 'Before the cut'; $('#t-week').textContent = s.cut ? `week ${Math.max(1, Math.min(6, Math.ceil(d / 7)))} of 6 · ${stageName()}` : 'drag the bar to move through time';
+    if (!scrubbing) $('#l-scrub').value = s.cut ? d : 0; [...$('#t-bands').children].forEach((el, i) => el.classList.toggle('on', s.cut && d >= bands[i][0] && (d < bands[i][1] || i === bands.length - 1))); }
+  const scrub = $('#l-scrub'); scrub.addEventListener('pointerdown', () => scrubbing = true); addEventListener('pointerup', () => scrubbing = false); scrub.addEventListener('change', () => scrubbing = false);
+  scrub.addEventListener('input', () => { if (!s.cut) cut(); s.day = +scrub.value; clock(); });
   const OUT = { normal: 'this animal regenerates.', blocked: 'this animal does not regenerate.', small: 'this animal grows a small, incomplete limb.' };
   function pick() { const r = rng(1000 + s.animalNo * 7919)(); let o = 'normal', why = 'In untreated newts, regeneration is the rule.';
     if (p.animal === 'frog') { o = 'blocked'; why = 'Adult frogs heal with a scar.'; }
@@ -1117,16 +1143,16 @@ void main(){
     else if (p.amil) { o = r < .364 ? 'blocked' : r < .515 ? 'small' : 'normal'; why = 'With amiloride on the stump, 36 % of salamanders failed to regenerate, 15 % grew malformed limbs and 49 % were normal (Borgens and others, 1979).'; }
     else if (p.na < .3) { why = 'In low-sodium water, regeneration was delayed by about a month and then recovered. The delay is not drawn here.'; }
     s.outcome = o; $('#l-out').textContent = `Animal ${s.animalNo}: ${OUT[o]} ${why}`; }
-  function cut() { s.animalNo++; s.day = 0; s.cut = true; pick(); seedParts(); }
-  function step(dt) { if (!s.cut || !p.play) return; s.day = Math.min(40, s.day + dt * p.speed); const J = Jstump(), v = dt * (.12 + .5 * Math.sqrt(Math.abs(J) / 50)) * (J < 0 ? -1 : 1); for (const q of parts) { q.u += v * (.7 + q.k * .6); if (q.u > 1) q.u -= 1; if (q.u < 0) q.u += 1; } }
-  function setAnimal(a) { p.animal = a; press($('#l-newt'), a === 'newt'); press($('#l-frog'), a === 'frog'); s.cut = false; s.day = -1; $('#l-out').textContent = 'Outcome: not yet amputated.'; setTag(); zoomTo(640, 320, 1); }
+  function cut() { s.animalNo++; s.day = 0; s.cut = true; pick(); seedParts(); buildBands(); }
+  function step(dt) { if (!s.cut || !p.play || scrubbing) return; s.day = Math.min(40, s.day + dt * p.speed); const J = Jstump(), v = dt * (.12 + .5 * Math.sqrt(Math.abs(J) / 50)) * (J < 0 ? -1 : 1); for (const q of parts) { q.u += v * (.7 + q.k * .6); if (q.u > 1) q.u -= 1; if (q.u < 0) q.u += 1; } }
+  function setAnimal(a) { p.animal = a; press($('#l-newt'), a === 'newt'); press($('#l-frog'), a === 'frog'); s.cut = false; s.day = -1; $('#l-out').textContent = 'Outcome: not yet amputated.'; setTag(); zoomTo(640, 320, 1); buildBands(); }
   $('#l-cut').onclick = cut; $('#l-play').onclick = e => { p.play = !p.play; e.target.textContent = p.play ? 'Pause' : 'Play'; press(e.target, p.play); };
   $$('[data-ls]').forEach(b => b.onclick = () => { p.speed = +b.dataset.ls; $$('[data-ls]').forEach(o => press(o, o === b)); });
   $('#l-newt').onclick = () => setAnimal('newt'); $('#l-frog').onclick = () => setAnimal('frog');
   $('#l-na').oninput = e => p.na = +e.target.value;
   const tog = (id, key) => $(id).onclick = e => { p[key] = !p[key]; press(e.currentTarget, p[key]); };
   tog('#l-amil', 'amil'); tog('#l-nerve', 'nerve'); tog('#l-null', 'nul'); tog('#l-becker', 'becker');
-  glInit(); if (!GLP) { glc.style.display = 'none'; $('.zoom').style.display = 'none'; buildBack(); skinTex = { newt: buildSkin('newt'), frog: buildSkin('frog'), pale: buildSkin('pale') }; } seedParts(); setTag(); clampView();
+  glInit(); if (!GLP) { glc.style.display = 'none'; $('.zoom').style.display = 'none'; buildBack(); skinTex = { newt: buildSkin('newt'), frog: buildSkin('frog'), pale: buildSkin('pale') }; } seedParts(); setTag(); clampView(); buildBands();
   return { p, s, cut, step, draw, chart, hud, setAnimal, adapt, view, zoomTo, scene, gl: () => !!GLP, q: v => quality = v };
 })();
 
