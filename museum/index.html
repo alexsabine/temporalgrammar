@@ -1854,14 +1854,14 @@ const STOPS = [
 
   { id:'asabove', kind:'place', wing:'As above, so below', room:20, chapter:'As above, so below', title:'As above, so below', short:'The attic', thumb:'ab_river',
     when:'An attic to sit down in',
-    facts:['At the top of the lift. Five photographs, a striped seat and a window.', 'There is nothing to do here, unless you signal the ship.'],
+    facts:['At the top of the lift. Five photographs, a striped seat and a window.', 'There is nothing to do here, unless you touch the lamp on the window sill.'],
     sections:[
       { h:'What this room is', body:[
         'The rooms below are full of things to try. This one is their opposite: daylight, a soft seat, the roof timbers, and photographs of ordinary days.',
         'The name is an old one. As above, so below: what is true at one scale has its answer at another. A forest and its reflection. A printed map and a drawn one. A globe and a seedling. A festival and a room that remembers it. The pictures are from the author’s own album, and each is a pair.' ],
         lift:['Ride down to the picture room', 'down'] },
       { h:'Unless you look up', body:[
-        'A ship calls at this roof. Signal it and it comes down over the gable, lifts you off, and carries you out among the stars. On its bridge is a screen the size of a house, showing talks from the Active Inference Institute and films from New Scientist, and the deck reads each title aloud before it begins.',
+        'One of the lights in the sky outside the window is moving. It is a ship, and it calls at this roof. Touch the brass lamp on the sill, or use the button, and it comes down over the gable, lifts you off, and carries you out among the stars. On its bridge is a screen the size of a house, showing talks from the Active Inference Institute and films from New Scientist, and the deck reads each title aloud before it begins.',
         'The ship is invented, and so is everything outside its windows.' ],
         lift:['Signal the ship', 'ship'] },
       { h:'Blake’s side', verse:[ 'To see a World in a Grain of Sand\nAnd a Heaven in a Wild Flower' ], cite:'Auguries of Innocence (about 1803).' } ] },
@@ -5286,7 +5286,7 @@ function buildGallery() {
     const glim = new THREE.PointLight(0xffe2ae, .5, 7, 1.6); glim.position.set(0, 3.0, .9); g.add(glim);
   })();
   /* ---------- as above, so below: a lift to an attic, and the world outside its window ---------- */
-  let attic = null;
+  let attic = null, shipTick = () => {}, signalShip = () => {};
   (() => {
     const HPI = Math.PI / 2, TAU2 = Math.PI * 2, cx = (AT.x0 + AT.x1) / 2, len = AT.x1 - AT.x0, wid = AT.z1 - AT.z0, WH = 3, RIDGE = 5.7, W0 = AT.x0;
     const G = new THREE.Group(); G.userData.rm = 20; scene.add(G);
@@ -5333,6 +5333,27 @@ function buildGallery() {
     [1, -1].forEach(sgn => { const b = box(.16, .16, slope, frame, W0, (WH + RIDGE) / 2, ATZ + sgn * wid / 4, G); b.rotation.x = sgn * ang; });
     box(.5, .55, wid, plaster(wid / 3, .3), W0 + .25, .275, ATZ, G); box(.62, .06, wid, M.walnut, W0 + .28, .58, ATZ, G);
     const glass = new THREE.Mesh(gable(false), new THREE.MeshBasicMaterial({ color:0xdff3ff, transparent:true, opacity:.05, depthWrite:false, toneMapped:false })); glass.rotation.y = HPI; glass.position.set(W0 + .01, 0, ATZ); G.add(glass);
+    /* a signal lamp on the sill, and the ship it calls: a slow light in the sky until it is asked for */
+    (() => { const lamp = new THREE.Group(); lamp.position.set(W0 + .3, .61, ATZ + 1.7); G.add(lamp); const tagS = m => { m.userData.ship = true; pickables.push(m); return m; };
+      const cyl = (r0, r1, h, m, y) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 20), m); c.position.y = y; lamp.add(c); return c; };
+      cyl(.11, .13, .05, M.brass, .025); cyl(.035, .05, .1, M.brass, .1); cyl(.07, .05, .04, M.brass, .37); cyl(.012, .012, .08, M.brass, .42);
+      const glowM = new THREE.MeshBasicMaterial({ color:0xffd58a, toneMapped:false }), globe = tagS(new THREE.Mesh(new THREE.SphereGeometry(.1, 20, 14), glowM)); globe.position.y = .25; lamp.add(globe);
+      const haloM = new THREE.MeshBasicMaterial({ color:0xffd58a, transparent:true, opacity:.18, depthWrite:false, toneMapped:false }), halo = new THREE.Mesh(new THREE.SphereGeometry(.2, 16, 12), haloM); halo.position.y = .25; lamp.add(halo);
+      const hit = tagS(new THREE.Mesh(new THREE.BoxGeometry(.6, 1.0, 1.2), new THREE.MeshBasicMaterial({ visible:false }))); hit.position.set(.05, .3, 0); lamp.add(hit);
+      const plate = tagS(new THREE.Mesh(new THREE.PlaneGeometry(.46, .11), new THREE.MeshBasicMaterial({ toneMapped:false, map:canvasTex(460, 110, (g, w, h) => { g.fillStyle = '#b08a45'; g.fillRect(0, 0, w, h); g.strokeStyle = '#3a2a10'; g.lineWidth = 4; g.strokeRect(6, 6, w - 12, h - 12); g.fillStyle = '#2a1c08'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '46px "IM Fell English SC","IM Fell English",Georgia,serif'; g.fillText('Signal the ship', w / 2, h / 2 + 3); }) }))); plate.rotation.y = HPI; plate.rotation.z = 0; plate.position.set(.33, -.1, 0); lamp.add(plate);
+      const lampL = new THREE.PointLight(0xffc98a, .25, 4, 2); lampL.position.y = .3; lamp.add(lampL);
+      const far = new THREE.Group(), shipM = new THREE.MeshBasicMaterial({ color:0xe8f0ff, toneMapped:false }), hullM = new THREE.MeshBasicMaterial({ color:0xaab6d0, toneMapped:false }); G.add(far);
+      const ringS = new THREE.Mesh(new THREE.TorusGeometry(1.5, .13, 8, 40), shipM); far.add(ringS); const hull = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), hullM); hull.scale.set(.45, .25, 1.7); far.add(hull);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), new THREE.MeshBasicMaterial({ color:0xbff6ff, toneMapped:false })); eye.position.y = -.28; far.add(eye);
+      const beamM = new THREE.MeshBasicMaterial({ color:0xdffaff, transparent:true, opacity:0, depthWrite:false, toneMapped:false, blending:THREE.AdditiveBlending }), beam = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), beamM); far.add(beam);
+      const home = t => [W0 - 58 + Math.sin(t * .05) * 5, 21 + Math.sin(t * .11) * 1.2, ATZ - 7 + Math.sin(t * .031) * 16]; let called = 0;
+      shipTick = now => { const t = now / 1000, h = home(t); let k = 0;
+        if (called) { k = Math.min(1, (now - called) / 3400); const e = k * k * (3 - 2 * k); h[0] += (W0 - 7 - h[0]) * e; h[1] += (4.6 - h[1]) * e; h[2] += (ATZ - h[2]) * e; far.scale.setScalar(1 + e * 1.6); beam.scale.setScalar(.3 + e * e * 9); beamM.opacity = e * e * .9; }
+        far.position.set(h[0], h[1], h[2]); far.rotation.y = HPI + Math.sin(t * .2) * .3; far.rotation.z = .25 * (1 - k);
+        const blink = called ? .5 + .5 * Math.sin(t * 18) : Math.pow(.5 + .5 * Math.sin(t * 1.6), 3); eye.scale.setScalar(.8 + blink * 1.4); const pulse = called ? .6 + .4 * Math.sin(t * 18) : .72 + .28 * Math.sin(t * 1.6);
+        glowM.color.setRGB(pulse, pulse * .84, pulse * .54); haloM.opacity = .08 + .16 * pulse; lampL.intensity = .12 + .2 * pulse;
+        if (called && k >= 1 && !leavingNow) { leavingNow = true; leaveFor('starship.html'); } };
+      signalShip = () => { if (!called) { called = performance.now(); setLabel(false); } }; })();
     /* the seat from Dimbola, a rug, a lamp */
     const stripes = canvasTex(256, 64, (g, w, h) => { const cols = ['#d98a8a', '#e9c46a', '#7fb7a4', '#f1e9d8', '#6f93b8', '#c97b9b', '#8fb96a', '#e6a15c']; for (let i = 0; i < 32; i++) { g.fillStyle = cols[(i * 5) % cols.length]; g.fillRect(i * 8, 0, 8, h); } }); stripes.wrapS = THREE.RepeatWrapping; stripes.repeat.set(2, 1);
     const seat = box(1.25, .34, 2.4, std({ map:stripes, roughness:.9, metalness:0, envMapIntensity:.1 }), W0 + 4.6, .33, ATZ, G); seat.material.map.rotation = HPI; box(1.15, .16, 2.3, M.ebony, W0 + 4.6, .08, ATZ, G); obstacles.push({ x0:W0 + 3.8, x1:W0 + 5.4, z0:ATZ - 1.4, z1:ATZ + 1.4 });
@@ -5616,7 +5637,7 @@ function buildGallery() {
   let liftArmed = true, lifting = false;
   function ride(to) {
     if (to === 'park') { if (!leavingNow) { leavingNow = true; leaveFor('park.html#arrive'); } return; }
-    if (to === 'ship') { if (!leavingNow) { leavingNow = true; leaveFor('starship.html'); } return; }
+    if (to === 'ship') { if (roomOf(cur.x, cur.z) === 20) signalShip(); else if (!leavingNow) { leavingNow = true; leaveFor('starship.html'); } return; }
     if (to === 'cinema') { if (!leavingNow) { leavingNow = true; leaveFor('drive-in.html'); } return; }
     if (lifting) return; lifting = true;
     const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#0b0907;opacity:0;transition:opacity .6s ease;z-index:99;display:grid;place-items:center;color:#e6c77c;font:italic 2rem "IM Fell English",Georgia,serif;pointer-events:none'; f.textContent = RIDES[to] ? RIDES[to].say : to === 'up' ? '▲  to the attic' : '▼  to the picture room'; document.body.appendChild(f);
@@ -5794,6 +5815,7 @@ function buildGallery() {
     if (!down.moved && e.type === 'pointerup') {
       const hit = pick(e);
       if (hit && hit.object.userData.secret) bookcase.touch();
+      else if (hit && hit.object.userData.ship) signalShip();
       else if (hit && hit.object.userData.portal) { if (roomOf(cur.x, cur.z) === 13 && cur.z > 22) leaveFor('jooles.html#arrive'); else visit(idx('foyer')); }
       else if (hit && hit.object.userData.stop !== undefined) { if (hit.object.userData.stop !== docked || !labelOpen) visit(hit.object.userData.stop); }
       else if (hit && hit.object.userData.floor) { takeOver(); goal.y = EYE; ease = .8; goal.pitch = 0; goal.x = hit.point.x; goal.z = hit.point.z; clampGoal(); hintEl.classList.add('gone'); wake(3000); }
@@ -6247,7 +6269,7 @@ function buildGallery() {
     if (live) { live.step(dt); live.tex.needsUpdate = true; wake(2500); }
     const stirred = Math.abs(cur.x - seen.x) + Math.abs(cur.z - seen.z) + Math.abs(cur.yaw - seen.yaw) > .01;
     if (here === 13 && docked < 0 && Math.abs(cur.x - PAX) < .8) { if (cur.z < 25.1) doorArmed = true; else if (doorArmed && cur.z > 25.58 && goal.z > 25.58 && !leavingNow) { leavingNow = true; leaveFor('jooles.html#arrive'); } }
-    if (here === 20) { attic.step(now); wake(300); }
+    if (here === 20) { attic.step(now); shipTick(now); wake(300); }
     const atDoors = here === 1 && cur.z > 11.95 && Math.abs(cur.x - LX) < .6, inCar = here === 20 && cur.x > AT.x1 + .45; if (!atDoors && !inCar) liftArmed = true; else if (liftArmed && docked < 0 && !lifting) ride(atDoors ? 'up' : 'down');
     if (here === 21 || here === 22) { circus.step(now); wake(300); }
     { const g1 = here === 7 && cur.x < GATE.x + .5 && Math.abs(cur.z - GATE.z) < .7, g2 = here === 21 && cur.x > TX + 10.45 && Math.abs(cur.z - TZ) < .7, g3 = here === 21 && cur.x < TX - 10.45 && Math.abs(cur.z - TZ) < .7, g4 = here === 22 && cur.z > MH.z + MHW - .6 && Math.abs(cur.x - MH.x - .9) < .55, g5 = here === 21 && cur.z < TZ - 10.45 && Math.abs(cur.x - TX) < .6, g6 = here === 21 && cur.z > TZ + 10.45 && Math.abs(cur.x - TX) < .6;
