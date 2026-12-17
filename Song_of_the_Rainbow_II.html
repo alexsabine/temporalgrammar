@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Song of the Rainbow II</title>
+<meta name="claude:search" content="Song of the Rainbow II is a six-minute generative composition driven by a physical model of real rainbows. Press Refract to hear it while a sky scene shows the primary and secondary bows, supernumerary fringes and Alexander's dark band, with diagrams of ray tracing, Airy interference and a Lee diagram. Sliders change drop radius, size spread, sun height and a polariser. Dark sky visuals with gold monospace annotations; a rainbow optics music visualiser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* One world: a storm sky after rain. Serif titles, mono data, gold accent; sky fills the frame, controls dock below. */
+:root{
+  color-scheme:dark;
+  --bg:#04070d;--panel:rgba(5,8,16,.92);--line:rgba(232,197,71,.16);
+  --gold:#e8c547;--text:#e3e1ea;--dim:#a39fb8;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;--serif:'Cormorant Garamond',Georgia,serif;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--serif);overflow:hidden;display:flex;flex-direction:column}
+#wrap{flex:1;min-height:0;position:relative;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ov{pointer-events:none}
+#head{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;gap:12px;padding:12px 16px;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.85)}
+#title{font-size:clamp(1rem,1.6vw,1.3rem);letter-spacing:.14em;color:var(--gold)}
+#title span{display:block;font:300 .62em/1.5 var(--mono);letter-spacing:.03em;color:var(--dim);margin-top:3px}
+#data{font:400 clamp(.62rem,.9vw,.76rem)/1.7 var(--mono);color:var(--gold);text-align:right;font-variant-numeric:tabular-nums;white-space:pre}
+#sec{position:absolute;top:20%;left:0;right:0;text-align:center;pointer-events:none;font-size:clamp(1.7rem,4.6vw,3.3rem);font-style:italic;font-weight:300;letter-spacing:.12em;opacity:0;transition:opacity 1.4s ease;text-shadow:0 0 30px rgba(0,0,0,.9)}
+#card{position:absolute;left:14px;bottom:12px;width:min(430px,calc(100% - 28px));padding:12px 14px;background:rgba(5,8,16,.72);border:1px solid var(--line);border-radius:8px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:none}
+#card .k{font:500 .68rem/1 var(--mono);letter-spacing:.1em;color:var(--gold)}
+#card p{font-size:clamp(.98rem,1.25vw,1.12rem);line-height:1.42;margin-top:7px}
+#card .eq{font:400 clamp(.66rem,.9vw,.76rem)/1.7 var(--mono);color:#cfe3d4;margin-top:8px;border-top:1px solid var(--line);padding-top:7px;white-space:pre-wrap}
+#controls{flex-shrink:0;background:var(--panel);border-top:1px solid var(--line);padding:8px 14px 8px;display:flex;flex-direction:column;gap:6px}
+.row{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap}
+button{font:500 .82rem/1 var(--mono);letter-spacing:.06em;padding:9px 16px;border:1px solid rgba(232,197,71,.4);background:transparent;color:var(--gold);border-radius:4px;cursor:pointer;touch-action:manipulation}
+button:hover{background:rgba(232,197,71,.1)}
+button.on{background:rgba(232,197,71,.16)}
+button:focus-visible,input:focus-visible{outline:2px solid #9be4dc;outline-offset:2px}
+#play{min-width:128px;background:var(--gold);color:#17130a;border-color:transparent}
+#play:hover{background:#f3d76d}
+#seek{flex:1;min-width:120px}
+#time{font:400 .72rem var(--mono);color:var(--dim);min-width:86px;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{accent-color:var(--gold);height:18px;cursor:pointer}
+.sl{display:flex;align-items:center;gap:6px;font:400 .68rem var(--mono);color:var(--dim)}
+.sl input{width:92px}
+.sl b{font-weight:500;color:var(--text);min-width:58px;font-variant-numeric:tabular-nums}
+#foot{font:300 .6rem/1.4 var(--mono);color:var(--dim)}
+#err{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;background:rgba(4,7,13,.85);font-size:1.1rem}
+@media(max-width:700px){
+  #data{display:none}
+  #sec{top:46%}
+  #card{bottom:8px;left:8px;width:calc(100% - 16px);padding:9px 11px;max-height:42%;overflow:auto}
+  #card p{font-size:.92rem}
+  .sl input{width:70px}
+  #foot{display:none}
+}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="gl"></canvas>
+  <canvas id="ov"></canvas>
+  <div id="head">
+    <div id="title">SONG OF THE RAINBOW · II<span>80 BPM · D Lydian · the spectrum sung 40 octaves down</span></div>
+    <div id="data"></div>
+  </div>
+  <div id="sec"></div>
+  <div id="card"><div class="k" id="ck"></div><p id="ct"></p><div class="eq" id="ce"></div></div>
+  <div id="err"><p>This piece needs WebGL 2, which this browser or device does not provide.</p></div>
+</div>
+<div id="controls">
+  <div class="row">
+    <button id="play">▶ REFRACT</button>
+    <input type="range" id="seek" min="0" max="504" step="0.25" value="0" aria-label="Position in the piece">
+    <span id="time">0:00 / 6:18</span>
+  </div>
+  <div class="row">
+    <label class="sl" for="sA">drop radius<input type="range" id="sA" min="-1.7" max="0.3" step="0.01" value="-0.456"><b id="vA"></b></label>
+    <label class="sl" for="sW">size spread<input type="range" id="sW" min="2" max="60" step="1" value="12"><b id="vW"></b></label>
+    <label class="sl" for="sH">sun height<input type="range" id="sH" min="0" max="40" step="0.5" value="14"><b id="vH"></b></label>
+    <label class="sl" for="sP">polariser<input type="range" id="sP" min="-1" max="180" step="1" value="-1"><b id="vP"></b></label>
+    <label class="sl" for="sV">volume<input type="range" id="sV" min="0" max="1" step="0.02" value="0.8"><b id="vV"></b></label>
+    <button id="auto" class="on" aria-pressed="true">AUTO</button>
+  </div>
+  <div id="foot">optics: Sellmeier n(λ) for water · Descartes rays, k = 1 and 2 · Airy interference · Fresnel polarisation · 0.53° solar disc · gamma drop-size distribution — form: CRR phrase agent places the accents</div>
+</div>
+
+<script>
+"use strict";
+// ═══════════════════════════════════════════════════════════════════════════
+//  SONG OF THE RAINBOW II
+//  Physical model of real rainbows (Sellmeier · Descartes · Airy · Fresnel)
+//  driving a composition in D Lydian. Successor to Song_of_the_Rainbow.html.
+// ═══════════════════════════════════════════════════════════════════════════
+const PI=Math.PI,TAU=2*PI,DEG=180/PI;
+const{sin,cos,tan,sqrt,pow,abs,floor:flr,min,max,round,exp,log,asin,acos,atan2,atan,cbrt}=Math;
+const $=id=>document.getElementById(id),clamp=(x,a,b)=>min(b,max(a,x)),lerp=(a,b,t)=>a+(b-a)*t,sst=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+// ══════════════════════════════════════════
+// §0 CRR ENGINE (compositional layer, as in Song I)
+// ══════════════════════════════════════════
+class CRR{
+  constructor(om){this.om=om;this.C=0;this.lRC=0;this.rup=0}
+  step(L,dt){this.C+=L*dt;const th=1/this.om,acc=this.C-this.lRC;
+    if(acc>=th*(1+(Math.random()-.5)*this.om)){this.lRC=this.C;this.rup++;return true}return false}
+  get norm(){return min(1,(this.C-this.lRC)*this.om)}
+  reset(){this.C=0;this.lRC=0;this.rup=0}
+}
+const phrase=new CRR(1/PI);
+
+// ══════════════════════════════════════════
+// §1 PHYSICAL OPTICS
+// ══════════════════════════════════════════
+// Water, 20 °C: Sellmeier fit of Daimon & Masumura (2007); λ in nm
+const SA=[5.684027565e-1,1.726177391e-1,2.086189578e-2,1.130748688e-1],SB=[5.101829712e-3,1.821153936e-2,2.620722293e-2,1.069792721e1];
+function nW(nm){const l2=nm*nm*1e-6;let s=1;for(let i=0;i<4;i++)s+=SA[i]*l2/(l2-SB[i]);return sqrt(s)}
+// Deviation after k internal reflections, as a function of u = b/a = sin i
+function devU(u,n,k){const i=asin(u),r=asin(u/n);return 2*i-2*(k+1)*r+k*PI}
+// Descartes ray of order k: angle from the antisolar point, curvature of D(u), Fresnel throughput
+function bow(n,k){
+  const ci=sqrt((n*n-1)/(k*(k+2))),i=acos(ci),si=sin(i),r=asin(si/n),cr=cos(r);
+  const D=2*i-2*(k+1)*r+k*PI,Dii=2*tan(i)-2*tan(r)/(k+1);
+  const rs=pow((ci-n*cr)/(ci+n*cr),2),rp=pow((n*ci-cr)/(n*ci+cr),2);
+  return{i,r,u0:si,D,alpha:k===1?PI-D:D-PI,Duu:Dii/(ci*ci),rs,rp,es:(1-rs)*(1-rs)*pow(rs,k),ep:(1-rp)*(1-rp)*pow(rp,k)}}
+// Airy function Ai(x): Maclaurin series inside, asymptotics outside
+function Ai(x){
+  if(x>4.5){const z=2/3*x*sqrt(x);return exp(-z)/(2*sqrt(PI)*sqrt(sqrt(x)))*(1-5/(72*z))}
+  if(x<-4.5){const y=-x,z=2/3*y*sqrt(y);return(sin(z+PI/4)-5/(72*z)*cos(z+PI/4))/(sqrt(PI)*sqrt(sqrt(y)))}
+  const x3=x*x*x;let f=1,g=x,tf=1,tg=x;
+  for(let k=1;k<40;k++){tf*=x3/((3*k-1)*(3*k));tg*=x3/((3*k)*(3*k+1));f+=tf;g+=tg;if(abs(tf)+abs(tg)<1e-12)break}
+  return .355028053887817*f-.258819403792807*g}
+// First maxima of Ai²(−z): positions and heights (used for the fringe rhythm)
+const AIRY_MAX=(()=>{const o=[];let p=0,pp=0;for(let z=0;z<11;z+=.002){const v=pow(Ai(-z),2);if(p>pp&&p>v)o.push({z:z-.002,h:p});pp=p;p=v}return o})();
+// CIE 1931 colour matching (Wyman et al. 2013 fits) and solar spectrum (Planck, 5772 K)
+const gau=(l,m,a,b)=>exp(-.5*pow((l-m)/(l<m?a:b),2));
+function cie(l){return[1.056*gau(l,599.8,37.9,31.0)+.362*gau(l,442.0,16.0,26.7)-.065*gau(l,501.1,20.4,26.2),
+  .821*gau(l,568.8,46.9,40.5)+.286*gau(l,530.9,16.3,31.1),1.217*gau(l,437.0,11.8,36.0)+.681*gau(l,459.0,26.0,13.8)]}
+const planck=nm=>{const l=nm*1e-9;return 1/(pow(l,5)*(exp(.0143878/(l*5772))-1))};
+const xyz2rgb=(X,Y,Z)=>[3.2406*X-1.5372*Y-.4986*Z,-.9689*X+1.8758*Y+.0415*Z,.0557*X-.2040*Y+1.0570*Z];
+const WL=[];for(let l=400;l<=700;l+=12)WL.push(l);
+const SPEC=WL.map(l=>{const c=cie(l),s=planck(l)/planck(550),n=nW(l);return{l,c:[c[0]*s,c[1]*s,c[2]*s],b:[null,bow(n,1),bow(n,2)]}});
+const WHITE=(()=>{let X=0,Y=0,Z=0;for(const s of SPEC){X+=s.c[0];Y+=s.c[1];Z+=s.c[2]}return xyz2rgb(X,Y,Z)})();
+function wlRGB(nm,g){const c=cie(nm);let r=xyz2rgb(c[0],c[1],c[2]);const mn=min(r[0],r[1],r[2]);if(mn<0)r=r.map(v=>v-mn);const m=max(...r)||1;
+  const f=nm<420?.35+.65*(nm-380)/40:nm>680?.35+.65*(720-nm)/40:1;return r.map(v=>round(255*pow(clamp(v/m*f,0,1),g||.6)))}
+const wlCSS=(nm,a)=>{const c=wlRGB(nm);return`rgba(${c[0]},${c[1]},${c[2]},${a==null?1:a})`};
+
+// Scattered colour against angle from the antisolar point, for the current rain.
+// Rows: s-polarised (along the bow) and p-polarised (across it). Linear sRGB, primary peak normalised to 1.
+const LN=1024,A0=30,A1=60,lutS=new Float32Array(LN*3),lutP=new Float32Array(LN*3);
+let lutPeakRatio=0;
+function sizeSamples(a,rel){ // gamma-like distribution of radii, relative width rel
+  if(rel<.03)return[[a,1]];const o=[];for(let j=-3;j<=3;j++){const s=1+rel*j*.8;if(s>.08)o.push([a*s,exp(-.5*pow(j*.8,2))])}return o}
+function bowSpectrum(alphaDeg,a,k,sp,pol){ // relative intensity for one wavelength record, one order, radius a (µm)
+  const b=sp.b[k],al=alphaDeg/DEG,sc=pow(TAU*a*1000/sp.l,2/3)*cbrt(2/b.Duu);
+  const x=(k===1?al-b.alpha:b.alpha-al)*sc,ai=Ai(x);
+  return(pol?b.ep:b.es)*b.u0/sin(b.alpha)*pow(2/b.Duu,2/3)*pow(a,7/3)*pow(sp.l,-1/3)*ai*ai}
+function buildLUT(aUm,rel){
+  const ss=sizeSamples(aUm,rel),raw=[new Float32Array(LN*3),new Float32Array(LN*3)];
+  // per wavelength, order and size: constants hoisted out of the angle loop
+  for(const sp of SPEC)for(let k=1;k<=2;k++){const b=sp.b[k];
+    for(const[a,w]of ss){const sc=pow(TAU*a*1000/sp.l,2/3)*cbrt(2/b.Duu),g=w*b.u0/sin(b.alpha)*pow(2/b.Duu,2/3)*pow(a,7/3)*pow(sp.l,-1/3);
+      for(let i=0;i<LN;i++){const al=(A0+(A1-A0)*i/(LN-1))/DEG,x=(k===1?al-b.alpha:b.alpha-al)*sc;
+        if(x>6)continue;const ai=Ai(x),I=g*ai*ai,o=i*3;
+        raw[0][o]+=I*b.es*sp.c[0];raw[0][o+1]+=I*b.es*sp.c[1];raw[0][o+2]+=I*b.es*sp.c[2];
+        raw[1][o]+=I*b.ep*sp.c[0];raw[1][o+1]+=I*b.ep*sp.c[1];raw[1][o+2]+=I*b.ep*sp.c[2]}}}
+  // finite solar disc: 0.53° across
+  const hw=round(.265/((A1-A0)/(LN-1))),ker=[];for(let j=-hw;j<=hw;j++)ker.push(sqrt(max(0,1-pow(j/(hw+.5),2))));
+  const kn=ker.reduce((p,c)=>p+c,0),out=[lutS,lutP];let pk=0,pk2=0;
+  for(let row=0;row<2;row++)for(let i=0;i<LN;i++){let X=0,Y=0,Z=0;
+    for(let j=-hw;j<=hw;j++){const q=clamp(i+j,0,LN-1)*3,w=ker[j+hw];X+=raw[row][q]*w;Y+=raw[row][q+1]*w;Z+=raw[row][q+2]*w}
+    let c=xyz2rgb(X/kn,Y/kn,Z/kn).map((v,q)=>v/WHITE[q]);const mn=min(c[0],c[1],c[2]);if(mn<0){const L=.2126*c[0]+.7152*c[1]+.0722*c[2],t=L/(L-mn);c=c.map(v=>L+(v-L)*t)}
+    out[row][i*3]=c[0];out[row][i*3+1]=c[1];out[row][i*3+2]=c[2]}
+  for(let i=0;i<LN;i++){const L=.2126*(lutS[i*3]+lutP[i*3])+.7152*(lutS[i*3+1]+lutP[i*3+1])+.0722*(lutS[i*3+2]+lutP[i*3+2]),al=A0+(A1-A0)*i/(LN-1);
+    if(al<46)pk=max(pk,L);else pk2=max(pk2,L)}
+  const nrm=1/(pk||1);for(let i=0;i<LN*3;i++){lutS[i]*=nrm;lutP[i]*=nrm}
+  lutPeakRatio=pk2/(pk||1)}
+function lutCSS(alpha,scale){const i=clamp(round((alpha-A0)/(A1-A0)*(LN-1)),0,LN-1)*3;
+  const c=[0,1,2].map(q=>round(255*pow(clamp((lutS[i+q]+lutP[i+q])*(scale||1),0,1),1/2.2)));return`rgb(${c[0]},${c[1]},${c[2]})`}
+
+// Lee diagram: colour against angle and drop radius (monodisperse, solar disc ignored below its width)
+let leeCanvas=null;const LEE={w:260,h:120,a0:36,a1:56,r0:log(10),r1:log(2000)};
+function buildLee(){
+  const c=document.createElement('canvas');c.width=LEE.w;c.height=LEE.h;const x=c.getContext('2d'),im=x.createImageData(LEE.w,LEE.h);
+  for(let j=0;j<LEE.h;j++){const a=exp(lerp(LEE.r1,LEE.r0,j/(LEE.h-1)));let row=[],pk=0;
+    for(let i=0;i<LEE.w;i++){const al=lerp(LEE.a0,LEE.a1,i/(LEE.w-1));let X=0,Y=0,Z=0;
+      for(const sp of SPEC)for(let k=1;k<=2;k++){const I=bowSpectrum(al,a,k,sp,0)+bowSpectrum(al,a,k,sp,1);X+=I*sp.c[0];Y+=I*sp.c[1];Z+=I*sp.c[2]}
+      let cc=xyz2rgb(X,Y,Z).map((v,q)=>v/WHITE[q]);const mn=min(cc[0],cc[1],cc[2]);if(mn<0){const L=.2126*cc[0]+.7152*cc[1]+.0722*cc[2],t=L/(L-mn);cc=cc.map(v=>L+(v-L)*t)}
+      row.push(cc);pk=max(pk,.2126*cc[0]+.7152*cc[1]+.0722*cc[2])}
+    // box-blur along angle by the solar disc
+    const hw=round(.265/((LEE.a1-LEE.a0)/(LEE.w-1)));
+    for(let i=0;i<LEE.w;i++){const s=[0,0,0];let n=0;for(let d=-hw;d<=hw;d++){const q=row[clamp(i+d,0,LEE.w-1)];s[0]+=q[0];s[1]+=q[1];s[2]+=q[2];n++}
+      const o=(j*LEE.w+i)*4;for(let q=0;q<3;q++)im.data[o+q]=255*pow(clamp(s[q]/n/pk*1.6,0,1),1/2.2);im.data[o+3]=255}}
+  x.putImageData(im,0,0);leeCanvas=c}
+
+// ══════════════════════════════════════════
+// §2 FORM: sections, automation, text
+// ══════════════════════════════════════════
+const BPM=80,SPB=60/BPM,BARS=126,TOTAL=BARS*4;
+const SECS=[
+ {n:'WHITE LIGHT',b0:0,panel:'sun',
+  t:'Sunlight is close to a 5772 K blackbody peaking near 502 nm. The visible band, 400 to 700 nm, is 428 to 750 THz: a little under one octave. Transposed down forty octaves, red sounds at 390 Hz and violet at 682 Hz.',
+  e:'B(λ,T) = 2hc²/λ⁵ · 1/(exp(hc/λkT) − 1)\nf_audio = c / (λ · 2⁴⁰)'},
+ {n:'THE DROP',b0:12,panel:'drop',
+  t:'A ray meets a spherical drop at impact parameter b. Snell bends it in, the back wall reflects about 6 % of it, and Snell bends it out. The internal angle, 40°, is below the 48.5° critical angle, so there is no total reflection. Rainbows are faint for that reason.',
+  e:'sin i = n sin r      b = a sin i\nD(i) = 2(i − r) + k(π − 2r)'},
+ {n:'DISPERSION',b0:24,panel:'drop',
+  t:'The refractive index of water falls with wavelength: 1.3436 at 400 nm, 1.3305 at 700 nm. Violet bends more at each surface, so every colour leaves the drop in its own direction.',
+  e:'n²(λ) − 1 = Σ Aⱼλ² / (λ² − Bⱼ)\nΔn ≈ 0.013 across the visible'},
+ {n:'CAUSTIC',b0:40,panel:'dev',
+  t:'The deviation has a turning point. Near it a wide range of impact parameters sends light into almost the same direction, and the rays pile up into a caustic: 42.4° from the antisolar point for red, 40.6° for violet.',
+  e:'dD/di = 0  ⇒  cos i₀ = √((n² − 1)/(k(k+2)))\nα₀ = π − D(i₀)   (k = 1)'},
+ {n:'INTERFERENCE',b0:56,panel:'airy',
+  t:'Inside the bow two rays leave in every direction, with different path lengths. They interfere. Airy’s integral replaces the infinite caustic with a finite peak and adds supernumerary fringes whose spacing grows as drops shrink.',
+  e:'I(α) ∝ a^(7/3) λ^(−1/3) Ai²(x)\nx = (α − α₀)(2πa/λ)^(2/3)(2/D″)^(1/3)'},
+ {n:'THE ARC',b0:72,panel:'lee',
+  t:'Every drop on a 42° cone around the antisolar point sends you its caustic. The centre of the bow lies as far below the horizon as the sun stands above it, and the sky inside is brighter because drops there still return light.',
+  e:'cos α = d̂ · Â\ntop of the bow at 42° − h☉'},
+ {n:'THE SECOND BOW',b0:92,panel:'lee',
+  t:'Two internal reflections send light out between 50.2° and 53.6° with the colours reversed, wider and fainter. Between the bows neither order returns light: Alexander’s dark band. Both bows are polarised along the arc.',
+  e:'k = 2:  α₀ = D(i₀) − π\nP = (Iₛ − Iₚ)/(Iₛ + Iₚ)'},
+ {n:'DISSOLUTION',b0:112,panel:'lee',
+  t:'The rain thins to drizzle and the drops shrink. The fringes widen until every colour overlaps every other. Below about 50 µm the bow turns white: a fogbow. Then the light goes.',
+  e:'fringe spacing ∝ (λ/a)^(2/3)'}];
+SECS.forEach((s,i)=>s.b1=i<SECS.length-1?SECS[i+1].b0:BARS);
+const secAt=bar=>{for(let i=SECS.length-1;i>=0;i--)if(bar>=SECS[i].b0)return i;return 0};
+const P={a:350,rel:.12,h:14,pol:-1,vol:.8,auto:true};         // live parameters (a in µm)
+const VIS={bow:1,sec:1,rain:.8,panel:'lee',lam:550};
+function automate(beat){ // beat = position in quarter notes
+  const bar=beat/4,si=secAt(bar),s=SECS[si],p=(bar-s.b0)/(s.b1-s.b0);
+  VIS.panel=s.panel;VIS.lam=550+150*sin(beat*.13);
+  const set=(a,rel,bw,sc,rn)=>{if(P.auto){P.a=a;P.rel=rel}VIS.bow=bw;VIS.sec=sc;VIS.rain=rn};
+  if(si===0)set(700,.5,0,0,.15*p);
+  else if(si===1)set(700,.5,0,0,.15+.35*p);
+  else if(si===2)set(700,.5,0,0,.5+.2*p);
+  else if(si===3)set(700,.5,.75*sst(0,1,p),0,.7);
+  else if(si===4)set(exp(lerp(log(700),log(220),sst(0,.5,p))),lerp(.5,.06,sst(0,.5,p)),.9,.0,.75);
+  else if(si===5)set(lerp(220,350,sst(0,.3,p)),lerp(.06,.12,p),1,.35*sst(.6,1,p),.85);
+  else if(si===6){set(350,.12,1,lerp(.35,1,sst(0,.15,p)),.8);if(P.auto)P.pol=p>.4&&p<.9?((p-.4)/.5*360)%180:-1}
+  else{set(exp(lerp(log(350),log(18),sst(0,.8,p))),.2,1-sst(.72,1,p),(1-sst(.2,.6,p)),.8*(1-sst(.5,1,p)));if(P.auto)P.pol=-1}
+  return si}
+
+// ══════════════════════════════════════════
+// §3 SKY (WebGL 2)
+// ══════════════════════════════════════════
+const VS=`#version 300 es
+in vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
+const FS=`#version 300 es
+precision highp float;
+uniform vec2 uRes;uniform float uT,uTanH,uPitch,uSunEl,uBow,uSec,uRain,uPol,uPolAng,uPulse;
+uniform sampler2D uLut;out vec4 o;
+const float PI=3.14159265;
+float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+vec2(11.3,7.1);a*=.5;}return s;}
+void main(){
+  vec2 uv=(gl_FragCoord.xy*2.-uRes)/uRes.x*uTanH;
+  float cp=cos(uPitch),sp=sin(uPitch);
+  vec3 F=vec3(0.,cp,sp),R=vec3(1.,0.,0.),U=vec3(0.,-sp,cp);
+  vec3 rd=normalize(F+uv.x*R+uv.y*U);
+  vec3 A=vec3(0.,cos(uSunEl),-sin(uSunEl));
+  float alpha=degrees(acos(clamp(dot(rd,A),-1.,1.)));
+  float el=asin(rd.z),az=atan(rd.x,rd.y);
+  // storm cloud wall, lit from behind the viewer
+  vec2 cq=vec2(az*2.2,el*3.4)+vec2(uT*.006,0.);
+  float n=fbm(cq*1.6),n2=fbm(cq*4.3+3.);
+  vec3 sky=mix(vec3(.022,.032,.052),vec3(.105,.125,.155),smoothstep(.25,.85,n*.75+n2*.25));
+  sky*=.72+.5*exp(-max(el,0.)*2.2);
+  sky+=vec3(.12,.09,.05)*exp(-max(el,0.)*9.);
+  // rain: sunlit shafts and the curtain that carries the bow
+  float shaft=fbm(vec2(az*9.+el*1.2,el*1.5-uT*.25));
+  float curtain=(.62+.38*fbm(vec2(az*3.1+2.,el*2.+uT*.02)))*uRain;
+  sky+=vec3(.035,.036,.036)*shaft*uRain*smoothstep(.75,.0,el);
+  float streak=vn(vec2((az+el*.12)*260.,el*14.-uT*5.));
+  sky+=vec3(.012)*smoothstep(.8,1.,streak)*uRain;
+  // the bows, from the Airy table
+  float u=clamp((alpha-${A0}.)/${A1-A0}.,0.,1.);
+  vec3 cs=textureLod(uLut,vec2(u,.25),0.).rgb,cpp=textureLod(uLut,vec2(u,.75),0.).rgb;
+  vec2 aS=vec2(dot(A,R),dot(A,U))/dot(A,F);
+  vec2 rad=normalize(uv-aS);
+  float c2=pow(cos(uPolAng-atan(rad.y,rad.x)-PI*.5),2.);
+  vec3 bw=uPol>.5?2.*(cs*c2+cpp*(1.-c2)):cs+cpp;
+  float inRange=pow(min(alpha/30.,1.),1.6)*(.4+.6*smoothstep(31.,40.,alpha))*smoothstep(60.,54.5,alpha);
+  float strength=mix(uBow,uSec,smoothstep(45.5,47.5,alpha));
+  vec3 col=sky*(uPol>.5?.8:1.);
+  // ground
+  float hill=.018+.014*sin(az*3.1+1.)+.010*sin(az*7.3)+.004*sin(az*23.);
+  float g=smoothstep(hill+.003,hill-.003,el);
+  float above=1.-g;
+  col+=bw*inRange*strength*curtain*(1.25+uPulse*.35)*(above+.22*g);
+  if(g>0.){
+    float t=1.7/max(-rd.z+hill*.9+.02,.02);vec2 gp=rd.xy*t*.02;
+    float f1=fbm(gp*3.),f2=vn(gp*vec2(9.,2.));
+    vec3 gr=mix(vec3(.050,.095,.022),vec3(.30,.25,.055),f1);
+    gr=mix(gr,vec3(.34,.30,.12),smoothstep(.55,.8,f2)*.5);
+    gr*=.55+.6*smoothstep(.2,.9,fbm(gp*.7+uT*.01));
+    float haze=exp(-max(hill-el,0.)*16.);
+    gr=mix(gr,sky*1.05+vec3(.05,.04,.02),haze*.45);
+    gr*=mix(1.,.45,smoothstep(.010,.0,abs(el-hill+.006)));
+    col=mix(col,gr+bw*inRange*strength*curtain*.28,g);}
+  col=1.-exp(-col*1.9);
+  col=pow(col,vec3(1./2.2));
+  vec2 v=gl_FragCoord.xy/uRes-.5;col*=1.-.5*dot(v,v);
+  col+=(h21(gl_FragCoord.xy+fract(uT)*61.)-.5)*.014;
+  o=vec4(col,1.);}`;
+const cv=$('gl'),ov=$('ov'),gl=cv.getContext('webgl2',{antialias:false,alpha:false}),ox=ov.getContext('2d');
+let prog,uni={},lutTex,W=1,H=1,DPR=1,tanH=1.2,pitch=.3,lutDirty=true,lastLut=0,lutKey='';
+function initGL(){
+  const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(x));return x};
+  prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.bindAttribLocation(prog,0,'a');gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(prog));
+  const n=gl.getProgramParameter(prog,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(prog,i);uni[a.name]=gl.getUniformLocation(prog,a.name)}
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  lutTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,lutTex);
+  for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)}
+function uploadLUT(){ // 8-bit, square-root encoded (decoded in JS before upload would need float textures; keep it portable)
+  const d=new Uint8Array(LN*2*4);
+  for(let r=0;r<2;r++){const src=r?lutP:lutS;for(let i=0;i<LN;i++){const o=(r*LN+i)*4;for(let q=0;q<3;q++)d[o+q]=255*clamp(src[i*3+q]*1.2,0,1);d[o+3]=255}}
+  gl.bindTexture(gl.TEXTURE_2D,lutTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,LN,2,0,gl.RGBA,gl.UNSIGNED_BYTE,d)}
+function resize(){DPR=min(devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;
+  const s=min(devicePixelRatio||1,1.5);cv.width=max(2,round(W*s));cv.height=max(2,round(H*s));ov.width=round(W*DPR);ov.height=round(H*DPR);
+  tanH=clamp(1.02*W/H,.62,1.5);const tv=tanH*H/W;pitch=atan(tv*.62)}
+function proj(d){const cp=cos(pitch),sp=sin(pitch),z=d[1]*cp+d[2]*sp;if(z<.02)return null;
+  return[(d[0]/z/tanH*.5+.5)*W,H/2-(-d[1]*sp+d[2]*cp)/z/tanH*W/2]}
+function coneDir(alphaDeg,phi){ // direction at angle alpha from the antisolar point, phi = 0 at the top of the bow
+  const h=P.h/DEG,al=alphaDeg/DEG,A=[0,cos(h),-sin(h)],up=[0,sin(h),cos(h)];
+  return[sin(al)*sin(phi),cos(al)*A[1]+sin(al)*cos(phi)*up[1],cos(al)*A[2]+sin(al)*cos(phi)*up[2]]}
+
+// ══════════════════════════════════════════
+// §4 DIAGRAMS AND ANNOTATIONS (Canvas 2D)
+// ══════════════════════════════════════════
+const GOLD='rgba(232,197,71,.95)',INK='rgba(232,230,240,.95)',DIM='rgba(176,172,196,.9)';
+function txt(s,x,y,c,al,sz){ox.font=`${sz||11}px "IBM Plex Mono",ui-monospace,monospace`;ox.textAlign=al||'left';ox.lineWidth=3;ox.lineJoin='round';ox.strokeStyle='rgba(3,5,10,.7)';ox.strokeText(s,x,y);ox.fillStyle=c||INK;ox.fillText(s,x,y)}
+function path(pts,c,w,dash){ox.beginPath();let on=false;for(const p of pts){if(!p){on=false;continue}if(on)ox.lineTo(p[0],p[1]);else{ox.moveTo(p[0],p[1]);on=true}}
+  ox.strokeStyle=c;ox.lineWidth=w||1;ox.setLineDash(dash||[]);ox.stroke();ox.setLineDash([])}
+function panelRect(){const nar=W<700,pw=nar?W-16:min(450,W*.4),ph=nar?min(170,H*.3):min(300,H*.5);return{x:W-pw-(nar?8:14),y:nar?62:92,w:pw,h:ph,nar}}
+function frame(R,title){ox.fillStyle='rgba(5,8,16,.82)';ox.strokeStyle='rgba(232,197,71,.22)';ox.lineWidth=1;ox.beginPath();ox.roundRect(R.x,R.y,R.w,R.h,8);ox.fill();ox.stroke();txt(title,R.x+12,R.y+18,GOLD,'left',11)}
+function trace(u,n,k){ // unit-circle ray path for impact parameter u; returns points and the exit direction
+  const refr=(d,N,eta)=>{const c=-(d[0]*N[0]+d[1]*N[1]),kk=1-eta*eta*(1-c*c),m=eta*c-sqrt(max(kk,0));return[eta*d[0]+m*N[0],eta*d[1]+m*N[1]]};
+  let p=[-sqrt(1-u*u),u],d=refr([1,0],p,1/n);const pts=[[p[0]-3,u],p];
+  for(let j=0;j<=k;j++){const t=-2*(p[0]*d[0]+p[1]*d[1]);p=[p[0]+d[0]*t,p[1]+d[1]*t];pts.push(p);
+    if(j<k){const q=d[0]*p[0]+d[1]*p[1];d=[d[0]-2*q*p[0],d[1]-2*q*p[1]]}}
+  const e=refr(d,[-p[0],-p[1]],n);return{pts,e,p}}
+function drawDrop(R,si,beat){
+  const k=1,lams=si===1?[550]:[660,550,450],cx=R.x+R.w*.60,cy=R.y+R.h*.50,r=min(R.w*.26,R.h*.34);
+  frame(R,si===1?'One ray through one drop':'Three colours through one drop');
+  const gr=ox.createRadialGradient(cx-r*.3,cy-r*.3,r*.1,cx,cy,r);gr.addColorStop(0,'rgba(150,190,230,.20)');gr.addColorStop(1,'rgba(90,130,190,.07)');
+  ox.fillStyle=gr;ox.beginPath();ox.arc(cx,cy,r,0,TAU);ox.fill();ox.strokeStyle='rgba(190,215,245,.6)';ox.lineWidth=1.2;ox.stroke();
+  ox.save();ox.beginPath();ox.rect(R.x+1,R.y+24,R.w-2,R.h-25);ox.clip();
+  const M=q=>[cx+q[0]*r,cy-q[1]*r];
+  if(si===1){ // a fan of impact parameters, sweeping
+    for(let j=1;j<=11;j++){const u=j/12,T=trace(u,nW(550),k),hot=abs(u-.86)<.06;
+      path([...T.pts.map(M),M([T.p[0]+T.e[0]*4,T.p[1]+T.e[1]*4])],hot?'rgba(255,240,170,.95)':'rgba(200,215,235,.28)',hot?1.6:1)}
+    const u=.5+.45*sin(beat*.4),T=trace(u,nW(550),k);path([...T.pts.map(M),M([T.p[0]+T.e[0]*4,T.p[1]+T.e[1]*4])],wlCSS(550),1.6);
+  }else for(const l of lams){const n=nW(l),u=bow(n,1).u0,T=trace(u,n,k);
+    path([...T.pts.map(M),M([T.p[0]+T.e[0]*4,T.p[1]+T.e[1]*4])],wlCSS(l),1.7)}
+  ox.restore();
+  txt('sunlight →',R.x+12,cy-r*.86-6,DIM);txt(si===1?'Descartes ray: b = 0.86 a':'violet leaves steeper than red',R.x+12,R.y+R.h-12,INK);
+  if(!R.nar)txt('about 6 % reflects here',R.x+R.w-10,cy+r+14,DIM,'right',10)}
+function drawDev(R,beat){
+  frame(R,'Angle from antisolar point against impact parameter');
+  const x0=R.x+40,y0=R.y+30,w=R.w-58,h=R.h-62,X=u=>x0+u*w,Y=a=>y0+h-(a/45)*h;
+  path([[x0,y0],[x0,y0+h],[x0+w,y0+h]],DIM,1);
+  for(const a of[0,15,30,45])txt(a+'°',x0-6,Y(a)+4,DIM,'right',10);for(const u of[0,.5,1])txt(u.toFixed(1),X(u),y0+h+14,DIM,'center',10);
+  txt('b / a',x0+w,y0+h+26,DIM,'right',10);
+  for(const l of[660,550,450]){const n=nW(l),pts=[];for(let u=0;u<=1.0001;u+=.01)pts.push([X(u),Y((PI-devU(min(u,.9999),n,1))*DEG)]);path(pts,wlCSS(l),1.6);
+    const b=bow(n,1);ox.beginPath();ox.arc(X(b.u0),Y(b.alpha*DEG),3,0,TAU);ox.fillStyle=wlCSS(l);ox.fill()}
+  const b=bow(nW(550),1);path([[X(b.u0),y0+h],[X(b.u0),Y(b.alpha*DEG)]],'rgba(255,255,255,.35)',1,[3,4]);
+  txt('rays pile up at the turning point',X(.52),Y(b.alpha*DEG)-10,INK,'center',10);
+  // ticks of evenly spaced rays projected onto the angle axis
+  for(let j=1;j<=24;j++){const u=j/25,a=(PI-devU(u,nW(550),1))*DEG;path([[x0+w+4,Y(a)],[x0+w+12,Y(a)]],'rgba(255,240,170,.75)',1)}}
+function drawAiry(R){
+  frame(R,'Airy intensity near the primary bow, a = '+fmtA(P.a));
+  const x0=R.x+16,y0=R.y+30,w=R.w-32,h=R.h-88,a0=37.5,a1=43.5,X=a=>x0+(a-a0)/(a1-a0)*w;
+  path([[x0,y0+h],[x0+w,y0+h]],DIM,1);
+  for(const l of[450,550,650]){const sp={l,b:[null,bow(nW(l),1)]},pts=[];let pk=0;const v=[];
+    for(let a=a0;a<=a1;a+=.02){const I=bowSpectrum(a,P.a,1,sp,0);v.push([a,I]);pk=max(pk,I)}
+    for(const q of v)pts.push([X(q[0]),y0+h-q[1]/pk*h*.96]);path(pts,wlCSS(l),1.5)}
+  for(let i=0;i<w;i++){ox.fillStyle=lutCSS(a0+(a1-a0)*i/w,1);ox.fillRect(x0+i,y0+h+22,1.5,18)}
+  txt('all wavelengths, all drop sizes, solar disc',x0,y0+h+17,DIM,'left',10);
+  for(const a of[38,39,40,41,42,43])txt(a+'°',X(a),y0+h+54,DIM,'center',10);
+  txt('supernumeraries',X(40.2),y0+12,INK,'center',10);txt('caustic',X(42.2),y0+12,INK,'center',10)}
+function drawLee(R){
+  frame(R,'Lee diagram: colour against angle and drop radius');
+  const x0=R.x+48,y0=R.y+28,w=R.w-62,h=R.h-58;
+  if(leeCanvas){ox.imageSmoothingEnabled=true;ox.drawImage(leeCanvas,x0,y0,w,h)}
+  for(const a of[36,40,44,48,52,56])txt(a+'°',x0+(a-LEE.a0)/(LEE.a1-LEE.a0)*w,y0+h+14,DIM,'center',10);
+  for(const r of[10,100,1000])txt(r>=1000?'1 mm':r+' µm',x0-6,y0+h*(LEE.r1-log(r))/(LEE.r1-LEE.r0)+4,DIM,'right',10);
+  const yy=y0+h*(LEE.r1-log(clamp(P.a,10,2000)))/(LEE.r1-LEE.r0);path([[x0-4,yy],[x0+w+4,yy]],'rgba(255,255,255,.9)',1.2,[5,4]);
+  txt('this rain',x0+w,yy-5,INK,'right',10);ox.font='10px "IBM Plex Mono",monospace';ox.textAlign='center';ox.fillStyle='#10131c';ox.fillText('fogbow',x0+w*.14,y0+h-6)}
+function drawSun(R){
+  frame(R,'Solar spectrum and its transposition');
+  const x0=R.x+16,y0=R.y+30,w=R.w-32,h=R.h-84,l0=300,l1=900,X=l=>x0+(l-l0)/(l1-l0)*w,pk=planck(502);
+  for(let i=0;i<w;i++){const l=l0+(l1-l0)*i/w,v=planck(l)/pk*h*.95;ox.fillStyle=l>=380&&l<=720?wlCSS(l,.85):'rgba(160,160,175,.22)';ox.fillRect(x0+i,y0+h-v,1.5,v)}
+  path([[x0,y0+h],[x0+w,y0+h]],DIM,1);
+  for(const l of[400,500,600,700,800]){txt(l+' nm',X(l),y0+h+14,DIM,'center',10);txt((2.99792458e5/l).toFixed(0)+' THz',X(l),y0+h+28,DIM,'center',10);
+    if(l<=700)txt((2.99792458e17/l/pow(2,40)).toFixed(0)+' Hz',X(l),y0+h+42,GOLD,'center',10)}
+  txt('÷ 2⁴⁰',X(850),y0+h+42,GOLD,'center',10)}
+const fmtA=a=>a>=1000?(a/1000).toFixed(2)+' mm':a>=100?(a/1000).toFixed(2)+' mm':a.toFixed(0)+' µm';
+// the seven colour-notes: wavelength → c/λ/2⁴⁰ → nearest degree of D Lydian
+const COL=[{l:700,m:68,nm:'G♯4'},{l:620,m:69,nm:'A4'},{l:580,m:71,nm:'B4'},{l:530,m:73,nm:'C♯5'},{l:490,m:74,nm:'D5'},{l:450,m:76,nm:'E5'},{l:410,m:78,nm:'F♯5'}];
+const glow=new Float32Array(7);let pulse=0;const visQ=[];
+function drawKeys(R){const y=R.y+R.h+8,kw=R.w/7;
+  for(let i=0;i<7;i++){const g=glow[i];ox.fillStyle=wlCSS(COL[i].l,.22+.78*g);ox.beginPath();ox.roundRect(R.x+i*kw+2,y,kw-4,26,4);ox.fill();
+    txt(COL[i].nm,R.x+i*kw+kw/2,y+17,g>.4?'#0a0c12':INK,'center',10)}}
+function drawSkyNotes(si,playing){
+  const h=P.h,show=VIS.bow>.25&&(si>=5||!playing);
+  // horizon and antisolar point
+  const ap=proj([0,cos(h/DEG),-sin(h/DEG)]);
+  if(ap&&ap[1]<H-4&&show){path([[ap[0]-7,ap[1]],[ap[0]+7,ap[1]]],INK,1);path([[ap[0],ap[1]-7],[ap[0],ap[1]+7]],INK,1);txt('antisolar point, '+h.toFixed(0)+'° below horizon',ap[0]+11,ap[1]+4,INK,'left',10)}
+  if(!show)return;
+  const lab=(al,phi,s,c,al2)=>{const p=proj(coneDir(al,phi));if(p)txt(s,p[0],p[1],c||INK,al2||'center',10)};
+  const R1=bow(nW(700),1).alpha*DEG,V1=bow(nW(400),1).alpha*DEG,R2=bow(nW(700),2).alpha*DEG,V2=bow(nW(400),2).alpha*DEG;
+  const nar=W<700,ph=nar?-.5:-.62;
+  const tick=(al,s,side)=>{const a=proj(coneDir(al,ph)),b=proj(coneDir(al+(side*2.2),ph-.05*side));if(a&&b){path([a,b],'rgba(255,255,255,.7)',1);txt(s,b[0]-4,b[1]+(side>0?-4:12),INK,'right',10)}};
+  tick(R1,'red '+R1.toFixed(1)+'°',1);tick(V1,'violet '+V1.toFixed(1)+'°',-1);
+  if(VIS.sec>.4){lab((R1+R2)/2,.0,'Alexander’s dark band',DIM);const p=proj(coneDir(V2+1.8,nar?-.2:-.5));if(p)txt('second bow '+R2.toFixed(1)+'° to '+V2.toFixed(1)+'°, reversed',p[0],p[1],INK,nar?'center':'right',10)}
+  if(P.a<400&&P.rel<.3&&P.a>40)lab(V1-1.6-200/P.a,.25,'supernumeraries',INK);
+  if(P.a<=40)lab(39,.0,'fogbow',INK);
+  if(P.pol>=0){const c=[W*.5,H*.16],d=[cos(P.pol/DEG)*26,-sin(P.pol/DEG)*26];path([[c[0]-d[0],c[1]-d[1]],[c[0]+d[0],c[1]+d[1]]],GOLD,2);ox.beginPath();ox.arc(c[0],c[1],28,0,TAU);ox.strokeStyle=GOLD;ox.lineWidth=1;ox.stroke();txt('polariser axis',c[0],c[1]+44,GOLD,'center',10)}}
+function drawOverlay(si,beat,playing){
+  ox.setTransform(DPR,0,0,DPR,0,0);ox.clearRect(0,0,W,H);
+  drawSkyNotes(si,playing);
+  const R=panelRect(),pn=playing?VIS.panel:'lee';
+  if(pn==='sun')drawSun(R);else if(pn==='drop')drawDrop(R,si,beat);else if(pn==='dev')drawDev(R,beat);else if(pn==='airy')drawAiry(R);else drawLee(R);
+  drawKeys(R)}
+
+// ══════════════════════════════════════════
+// §5 AUDIO ENGINE
+// ══════════════════════════════════════════
+let AC=null,B={},noiseBuf,t0=0,nextStep=0,playing=false,started=false,schedTimer=null,rainBed;
+const m2f=m=>440*pow(2,(m-69)/12),lam2f=nm=>2.99792458e17/nm/pow(2,40);
+function initAudio(){
+  AC=new(window.AudioContext||window.webkitAudioContext)();
+  const master=AC.createGain();master.gain.value=P.vol;B.master=master;
+  const lim=AC.createDynamicsCompressor();lim.threshold.value=-3;lim.ratio.value=20;lim.attack.value=.003;lim.release.value=.12;lim.knee.value=2;
+  const comp=AC.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=3;comp.attack.value=.02;comp.release.value=.25;comp.knee.value=10;
+  const song=AC.createGain();B.song=song;song.connect(comp);comp.connect(lim);lim.connect(master);master.connect(AC.destination);
+  // reverb: stereo decorrelated noise, exponential decay, darkening tail, 25 ms pre-delay
+  const len=flr(AC.sampleRate*3.6),ir=AC.createBuffer(2,len,AC.sampleRate),r=rng(7);
+  for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);let lp=0;const pre=flr(AC.sampleRate*.025);
+    for(let i=pre;i<len;i++){const t=(i-pre)/AC.sampleRate,w=(r()*2-1)*exp(-t*1.9),a=clamp(.25+t*.35,0,.93);lp=lp*a+w*(1-a);d[i]=lp*(t<.06?.5+t*8:1)}}
+  const rev=AC.createConvolver();rev.buffer=ir;const revIn=AC.createGain(),revOut=AC.createGain();revOut.gain.value=.55;revIn.connect(rev);rev.connect(revOut);revOut.connect(song);B.rev=revIn;
+  // ping-pong delay, dotted eighths
+  const dL=AC.createDelay(2),dR=AC.createDelay(2),fb=AC.createGain(),dlp=AC.createBiquadFilter(),pL=AC.createStereoPanner(),pR=AC.createStereoPanner(),dIn=AC.createGain();
+  dL.delayTime.value=dR.delayTime.value=SPB*.75;fb.gain.value=.36;dlp.type='lowpass';dlp.frequency.value=3200;pL.pan.value=-.7;pR.pan.value=.7;
+  dIn.connect(dL);dL.connect(pL);pL.connect(song);dL.connect(dR);dR.connect(pR);pR.connect(song);dR.connect(dlp);dlp.connect(fb);fb.connect(dL);pL.connect(revIn);B.dly=dIn;
+  const bus=(name,lv,rv,dl)=>{const g=AC.createGain();g.gain.value=lv;g.connect(song);if(rv){const s=AC.createGain();s.gain.value=rv;g.connect(s);s.connect(revIn)}if(dl){const s=AC.createGain();s.gain.value=dl;g.connect(s);s.connect(dIn)}B[name]=g};
+  bus('pad',.5,.5);bus('bell',.6,.45,.4);bus('bass',.62,.05);bus('drum',.6,.12);bus('rain',.5,.5);bus('choir',.5,.7);bus('fx',.4,.6);
+  noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const nd=noiseBuf.getChannelData(0),r2=rng(3);for(let i=0;i<nd.length;i++)nd[i]=r2()*2-1;
+  // rain bed: looped noise through a band of hiss
+  const ns=AC.createBufferSource();ns.buffer=noiseBuf;ns.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=5200;bp.Q.value=.5;
+  const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=1800;rainBed=AC.createGain();rainBed.gain.value=0;ns.connect(bp);bp.connect(hp);hp.connect(rainBed);rainBed.connect(B.rain);ns.start()}
+const env=(g,t,a,pk,d,sus,rel,dur)=>{g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(pk,t+a);g.gain.setTargetAtTime(pk*sus,t+a,d);g.gain.setTargetAtTime(.0001,t+dur,rel);return t+dur+rel*6};
+function noise(t,dur,type,f,q,pk,dest,decay){const s=AC.createBufferSource();s.buffer=noiseBuf;const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;
+  const g=AC.createGain();g.gain.setValueAtTime(pk,t);g.gain.exponentialRampToValueAtTime(.0005,t+dur);s.connect(fl);fl.connect(g);g.connect(dest);s.start(t,Math.random()*1.5,dur+.02)}
+function kick(t,v){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(128,t);o.frequency.exponentialRampToValueAtTime(41,t+.09);
+  g.gain.setValueAtTime(.9*v,t);g.gain.exponentialRampToValueAtTime(.001,t+.42);o.connect(g);g.connect(B.drum);o.start(t);o.stop(t+.45);noise(t,.012,'highpass',3500,.7,.25*v,B.drum);
+  B.pad.gain.cancelScheduledValues(t);B.pad.gain.setValueAtTime(.5*(1-.35*v),t);B.pad.gain.linearRampToValueAtTime(.5,t+SPB*.7);visQ.push({t,pulse:.5*v})}
+function snare(t,v){noise(t,.17,'bandpass',2400,.9,.42*v,B.drum);const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.setValueAtTime(230,t);o.frequency.exponentialRampToValueAtTime(150,t+.05);
+  g.gain.setValueAtTime(.28*v,t);g.gain.exponentialRampToValueAtTime(.001,t+.11);o.connect(g);g.connect(B.drum);o.start(t);o.stop(t+.13)}
+function hat(t,v,open){noise(t,open?.22:.045,'highpass',8200,.8,.13*v,B.drum)}
+function tick(t,v,f){const o=AC.createOscillator(),g=AC.createGain(),p=AC.createStereoPanner();o.type='sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.82,t+.05);
+  g.gain.setValueAtTime(.3*v,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);p.pan.value=Math.random()*1.2-.6;o.connect(g);g.connect(p);p.connect(B.drum);o.start(t);o.stop(t+.1)}
+function bell(m,t,v,dur,pan,dark,ci){ // FM glass
+  const f=typeof m==='number'&&m<200?m2f(m):m,car=AC.createOscillator(),mod=AC.createOscillator(),mg=AC.createGain(),g=AC.createGain(),p=AC.createStereoPanner();
+  mod.frequency.value=f*3.5;mg.gain.setValueAtTime(f*(dark?.7:1.8)*(.5+v),t);mg.gain.setTargetAtTime(f*.08,t,dur*.18);mod.connect(mg);mg.connect(car.frequency);
+  car.frequency.value=f;const o2=AC.createOscillator(),g2=AC.createGain();o2.frequency.value=f*2.001;g2.gain.value=.18;o2.connect(g2);g2.connect(g);
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.2*v,t+.004);g.gain.setTargetAtTime(.0001,t+.004,dur*.3);
+  p.pan.value=pan||0;car.connect(g);g.connect(p);p.connect(B.bell);const e=t+dur*2+.1;[car,mod,o2].forEach(o=>{o.start(t);o.stop(e)});
+  if(ci!=null)visQ.push({t,i:ci,v})}
+function colBell(i,t,v,dur,oct,dark){i=clamp(i,0,6);bell(COL[i].m+(oct||0)*12,t,v,dur||1.1,(i-3)/4.2,dark,i)}
+function pad(notes,t,dur,v,cut){notes.forEach((m,j)=>{const f=m2f(m),lp=AC.createBiquadFilter(),g=AC.createGain(),p=AC.createStereoPanner();
+  lp.type='lowpass';lp.Q.value=.8;lp.frequency.setValueAtTime(cut*.5,t);lp.frequency.linearRampToValueAtTime(cut,t+dur*.5);lp.frequency.linearRampToValueAtTime(cut*.6,t+dur);
+  const e=env(g,t,.7,.07*v,.5,.85,.5,dur);p.pan.value=(j/(notes.length-1||1)-.5)*1.3;lp.connect(g);g.connect(p);p.connect(B.pad);
+  for(const d of[-8,0,7]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=d;o.connect(lp);o.start(t);o.stop(e)}})}
+const VOW={u:[[325,1],[700,.35],[2700,.1]],o:[[450,1],[800,.45],[2830,.15]],a:[[750,1],[1150,.5],[2800,.2]],e:[[400,1],[2000,.4],[2800,.15]],i:[[300,1],[2300,.3],[3000,.1]]};
+function choir(notes,t,dur,v,vow){notes.forEach((m,j)=>{const f=m2f(m),mx=AC.createGain(),g=AC.createGain(),p=AC.createStereoPanner(),vib=AC.createOscillator(),vg=AC.createGain();
+  vib.frequency.value=4.6+j*.3;vg.gain.setValueAtTime(0,t);vg.gain.linearRampToValueAtTime(f*.004,t+1);vib.connect(vg);
+  const e=env(g,t,.9,v,.6,.9,.6,dur);p.pan.value=(j%2?1:-1)*(.25+.15*j);
+  for(const d of[-6,5]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=d;vg.connect(o.frequency);o.connect(mx);o.start(t);o.stop(e)}
+  for(const[ff,gg]of VOW[vow]){const bp=AC.createBiquadFilter(),fg=AC.createGain();bp.type='bandpass';bp.frequency.value=ff;bp.Q.value=7;fg.gain.value=gg*.3;mx.connect(bp);bp.connect(fg);fg.connect(g)}
+  g.connect(p);p.connect(B.choir);vib.start(t);vib.stop(e)})}
+function bass(m,t,dur,v,cut){const f=m2f(m),o=AC.createOscillator(),s=AC.createOscillator(),lp=AC.createBiquadFilter(),g=AC.createGain(),sg=AC.createGain();
+  o.type='sawtooth';o.frequency.value=f;s.frequency.value=f/2;lp.type='lowpass';lp.Q.value=4;lp.frequency.setValueAtTime(cut*2.6,t);lp.frequency.setTargetAtTime(cut,t,.09);
+  const e=env(g,t,.008,.34*v,.12,.7,.06,dur);sg.gain.value=.8;o.connect(lp);lp.connect(g);s.connect(sg);sg.connect(g);g.connect(B.bass);o.start(t);s.start(t);o.stop(e);s.stop(e)}
+function drone(t,dur,v){[[36.71,1],[73.42,.6],[110,.32],[146.83,.16],[220.6,.08]].forEach(([f,a],j)=>{const o=AC.createOscillator(),g=AC.createGain(),l=AC.createOscillator(),lg=AC.createGain();
+  o.frequency.value=f*(1+(j%2?.0015:-.001));l.frequency.value=.07+j*.031;lg.gain.value=a*v*.06;l.connect(lg);lg.connect(g.gain);
+  const e=env(g,t,dur*.35,a*v*.2,1,1,dur*.2,dur*.6);o.connect(g);g.connect(B.fx);o.start(t);l.start(t);o.stop(e);l.stop(e)})}
+function gliss(t,dur,l0,l1,v){ // exact transposed light frequency, swept across the spectrum
+  const o=AC.createOscillator(),o2=AC.createOscillator(),g=AC.createGain(),g2=AC.createGain(),N=24,cur=new Float32Array(N);
+  for(let i=0;i<N;i++)cur[i]=lam2f(lerp(l0,l1,i/(N-1)));o.type='triangle';o.frequency.setValueCurveAtTime(cur,t,dur);o2.frequency.setValueCurveAtTime(cur.map(x=>x*2.003),t,dur);g2.gain.value=.25;
+  const e=env(g,t,dur*.3,.11*v,1,1,.3,dur*.8);o.connect(g);o2.connect(g2);g2.connect(g);g.connect(B.bell);o.start(t);o2.start(t);o.stop(e);o2.stop(e);
+  for(let i=0;i<7;i++)visQ.push({t:t+dur*(l0>l1?i:6-i)/6.5,i,v:.5})}
+function raindrop(t,v,r){ // Minnaert-like plink: smaller drop, higher pitch
+  const a=.35+r()*1.2,f=3260/a*(.7+r()*.3),o=AC.createOscillator(),g=AC.createGain(),p=AC.createStereoPanner();
+  o.frequency.setValueAtTime(f*.8,t);o.frequency.exponentialRampToValueAtTime(f*1.25,t+.018);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.05*v*a,t+.002);g.gain.exponentialRampToValueAtTime(.0002,t+.03+.02*a);
+  p.pan.value=r()*2-1;o.connect(g);g.connect(p);p.connect(B.rain);o.start(t);o.stop(t+.08)}
+function riser(t,dur){const s=AC.createBufferSource();s.buffer=noiseBuf;s.loop=true;const bp=AC.createBiquadFilter(),g=AC.createGain();bp.type='bandpass';bp.Q.value=2.5;
+  bp.frequency.setValueAtTime(200,t);bp.frequency.exponentialRampToValueAtTime(7000,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.2,t+dur*.92);g.gain.linearRampToValueAtTime(.0001,t+dur);
+  s.connect(bp);bp.connect(g);g.connect(B.fx);s.start(t);s.stop(t+dur+.05)}
+function strum(t,v,rev){for(let j=0;j<7;j++){const i=rev?6-j:j;colBell(i,t+j*.055,v*(.7+.05*j),2.2,0)}}
+
+// ══════════════════════════════════════════
+// §6 SCORE: one call per sixteenth, deterministic per step
+// ══════════════════════════════════════════
+const CH=[{b:38,p:[54,57,61,64,68],c:[54,61,64,69]},   // Dmaj9♯11
+          {b:38,p:[56,59,64,66],c:[56,59,64,68]},      // E/D
+          {b:35,p:[54,57,62,64],c:[54,57,62,66]},      // Bm11
+          {b:37,p:[52,57,59,61,64],c:[52,57,61,64]}];  // Aadd9/C♯
+// melody as colour indices per eighth: digit = colour, '-' = hold, '.' = rest. The contour is an arch.
+const MEL=['0123456-','5.4.6-5-','4-3-2.3.','4.5.6-..',  '0.2.4.6-','5-4-3.4.','5.6.5.3.','2-1-0-..',
+           '6-5.4.3.','4.5.6-4-','3.2.3.4.','5-6-6-..',  '0123456-','6.5.4.3.','2.4.6.5-','3-0-....'];
+// caustic gesture: evenly spaced impact parameters, onsets follow the deviation curve and bunch at its turning point
+const CAUS=(()=>{const n=nW(550),u0=bow(n,1).u0,D0=devU(u0,n,1),o=[],N=13,Da=devU(.25,n,1);for(let j=0;j<N;j++){const u=lerp(.25,u0,j/(N-1));o.push((Da-devU(u,n,1))/(Da-D0))}return o})();
+function sched(step,t){
+  const bar=flr(step/16),pos=step%16,si=secAt(bar),s=SECS[si],sb=bar-s.b0,p=(bar+pos/16-s.b0)/(s.b1-s.b0),r=rng(step*7919+13),S16=SPB/4;
+  const ch=CH[flr(bar/2)%4],chStart=bar%2===0&&pos===0;
+  // rain: bed level and individual drops
+  const dens=[.06*p,.12+.2*p,.4,.5,.45,.6,.55,.5*(1-p)][si];
+  if(pos===0)rainBed.gain.setTargetAtTime(dens*.05,t,.8);
+  for(let j=0;j<3;j++)if(r()<dens*.55)raindrop(t+r()*S16,.5+r()*.5,r);
+  if(si===0){ // WHITE LIGHT: drone; all seven colours sounded together are white
+    if(sb%4===0&&pos===0)drone(t,13,sb===0?.8:1);
+    if(sb>=4&&sb%4===0&&pos===0)pad(CH[0].p,t,11,.35,500);
+    if(sb%4===2&&pos===0)for(let i=0;i<7;i++)colBell(i,t+i*.004,.16+.02*sb,3.2,0);
+    if(sb===11&&pos===0)riser(t,3);
+  }else if(si===1){ // THE DROP: in, bounce, out
+    if(chStart){pad(ch.p,t,6,.45,650);bass(ch.b,t,5.2,.5,160)}
+    if(bar%2===0&&pos===0){const top=[3,4,2,5][flr(sb/2)%4];colBell(top,t,.5,1.6,0)}
+    if(bar%2===0&&pos===10)colBell([1,2,0,3][flr(sb/2)%4],t,.28,1.4,-1,true);
+    if(bar%2===1&&pos===0)colBell([4,5,3,6][flr(sb/2)%4],t,.4,1.8,0);
+    if(sb>=4&&pos===0)kick(t,.35+.02*sb);
+    if(sb===11&&pos===0)riser(t,3);
+  }else if(si===2){ // DISPERSION: the prism sweep in exact frequencies, then the seven notes it snaps to
+    if(chStart){pad(ch.p,t,6,.5,800+500*p);if(sb>=8)choir(ch.c.slice(1),t,5.4,.12,'u')}
+    if(sb%4===0&&pos===0)gliss(t,5.6,700,400,.9);
+    if(sb%4===2&&pos===0)gliss(t,2.6,400,700,.5);
+    if(sb<8){if(pos%4===0){const k=(sb%2)*4+pos/4;if(k<7)colBell(k,t,.42,1.3,0)}}
+    else if(pos%2===0){const k=(sb%2)*8+pos/2,seq=[0,1,2,3,4,5,6,5,4,3,2,1,0,2,4,6];colBell(seq[k],t,.36+.1*(k%4===0),.9,0)}
+    if(sb>=4){if(pos===0||pos===8)kick(t,.5);if(pos%4===2)hat(t,.5)}
+    if(sb>=8&&(pos===4||pos===12))snare(t,.35);
+    if(pos===0)bass(ch.b,t,1.0,.6,240+200*p);if(pos===6)bass(ch.b,t,.4,.45,240);if(pos===10)bass(ch.b+7,t,.5,.5,300);if(pos===14&&sb>=8)bass(ch.b+12,t,.25,.4,320);
+    if(sb===15&&pos===0)riser(t,3);
+  }else if(si===3){ // CAUSTIC: rays bunch at the minimum deviation and land on the downbeat
+    if(chStart){pad(ch.p,t,6,.55,900+1500*p);choir(ch.c,t,5.4,.14,'o');
+      const span=SPB*8-S16;CAUS.forEach((f,j)=>{const tt=t+f*span,i=round(j/(CAUS.length-1)*6);if(j<CAUS.length-1)colBell(i,tt,.2+.5*f*f,.5+.4*f,0);else visQ.push({t:tt,pulse:1})})}
+    if(bar%2===0&&pos===0&&sb>0){colBell(6,t,.8,2.4,0);colBell(3,t,.5,2.4,-1)}
+    if(pos%4===0)kick(t,.6+.25*p);if(pos%4===2)hat(t,.55);if(pos===4||pos===12)snare(t,.45);if(pos%2===1&&sb>=8)hat(t,.25);
+    if(pos===0)bass(ch.b,t,.9,.7,300+900*p);if(pos===6)bass(ch.b,t,.35,.5,300+900*p);if(pos===10)bass(ch.b+7,t,.45,.55,350+900*p);if(pos===14)bass(ch.b+12,t,.22,.45,400+900*p);
+    if(sb===14&&pos===0)riser(t,6);
+  }else if(si===4){ // INTERFERENCE: onsets at the maxima of Ai², loudness from their heights
+    if(chStart){pad(ch.p,t,6,.5,1500);choir(ch.c,t,5.4,.2,'o');
+      const z0=AIRY_MAX[0].z,zN=AIRY_MAX[6].z,span=SPB*8;for(let m=0;m<6;m++){const tt=t+(AIRY_MAX[m].z-z0)/(zN-z0)*span,a=sqrt(AIRY_MAX[m].h/AIRY_MAX[0].h);
+        colBell(m===0?[6,5,4,6][flr(sb/2)%4]:(m%2?3:6),tt,.75*a,1.4-.12*m,m===0?0:(m%2?0:-0));tick(tt,.8*a,1400+m*230)}}
+    if(pos===0)kick(t,.6);if(pos===10)kick(t,.4);if(pos===8)snare(t,.4);if(pos%4===2)hat(t,.4,pos===14);
+    if(pos===0)bass(ch.b,t,2.2,.65,420);if(pos===10)bass(ch.b+7,t,.9,.5,420);
+    if(sb===14&&pos===0)riser(t,6);
+  }else if(si===5||si===6){ // THE ARC, THE SECOND BOW
+    const second=si===6;
+    if(sb===0&&pos===0){strum(t,.8);visQ.push({t,pulse:1})}
+    if(second&&sb%8===0&&pos===8)strum(t,.4,true);
+    if(chStart){pad(ch.p,t,6,.62,second?1800:2600);choir(ch.c,t,5.4,second?.3:.26,second?'e':'a')}
+    if(pos%2===0){const row=MEL[(sb+(second?4:0))%16],c=row[pos/2];
+      if(c!=='-'&&c!=='.'){let hold=1;for(let q=pos/2+1;q<8&&row[q]==='-';q++)hold++;const i=+c;
+        colBell(i,t,.62+.08*(pos===0),.5+.45*hold,0);
+        if(sb>=8&&!second&&pos%4===0)colBell(max(0,i-2),t,.25,.6,0,true);
+        if(second)colBell(6-i,t+SPB*2,.62*max(.3,lutPeakRatio*2.2),(.5+.45*hold)*1.8,-1,true)}} // canon by inversion, as bright as the model's second bow
+    if(second){if(pos===0||pos===10)kick(t,.8);if(pos===8)snare(t,.6);if(pos%2===0)hat(t,pos%4===2?.5:.25,pos===14)}
+    else{if(pos%4===0)kick(t,.85);if(pos===4||pos===12)snare(t,.6);if(pos%2===0)hat(t,pos%4===2?.6:.3,pos===14);else if(sb>=8)hat(t,.18)}
+    if(pos===0)bass(ch.b,t,.8,.8,second?700:1100);if(pos===3)bass(ch.b+12,t,.2,.5,900);if(pos===6)bass(ch.b,t,.35,.6,900);if(pos===10)bass(ch.b+7,t,.45,.65,1000);if(pos===14)bass(ch.b+12,t,.22,.5,1100);
+    if(sb===s.b1-s.b0-2&&pos===0)riser(t,6);
+  }else{ // DISSOLUTION: the notes thin, the seven colours merge into one white chord
+    const f=1-p;
+    if(chStart){pad(ch.p,t,6,.55*f+.1,300+1500*f);choir([62,66,69,74].concat(sb>=6?[68,71,73]:[]),t,5.6,.12+.2*p*(1-sst(.85,1,p)),'u')}
+    if(pos%2===0&&r()<f*f*.8){const row=MEL[sb%16],c=row[pos/2];if(c!=='-'&&c!=='.')colBell(+c,t,.5*f+.1,1.6,0)}
+    if(sb<4&&pos%8===0)kick(t,.6*(1-sb/4));if(sb<6&&pos===0)bass(ch.b,t,2.5,.55*f,400*f+150);
+    if(sb>=6&&sb%2===0&&pos===0)for(let i=0;i<7;i++)colBell(i,t+i*.003,.2*f+.1,4,0,true);
+    if(sb===8&&pos===0)drone(t,16,.9);
+  }
+  // CRR phrase agent: accumulates with the section's intensity; each rupture places an accent
+  if(phrase.step([.2,.4,.6,.8,.8,1,.9,.3][si],.04)&&si>=2&&si<=6){colBell(flr(r()*7),t+S16*2,.3,2.5,1);visQ.push({t,pulse:.6})}
+}
+function scheduler(){if(!playing||!AC)return;const horizon=AC.currentTime+.16;
+  for(;;){const tt=t0+nextStep*SPB/4;if(tt>horizon)break;if(nextStep>=BARS*16){break}if(tt>=AC.currentTime-.02)sched(nextStep,max(tt,AC.currentTime+.005));nextStep++}}
+const beatNow=()=>AC&&started?clamp((AC.currentTime-t0)/SPB,0,TOTAL):0;
+function play(){
+  if(!AC)initAudio();
+  if(!started||beatNow()>=TOTAL-.01){started=true;t0=AC.currentTime+.12;nextStep=0;phrase.reset();visQ.length=0}
+  AC.resume();playing=true;if(!schedTimer)schedTimer=setInterval(scheduler,25);scheduler();$('play').textContent='❚❚ PAUSE'}
+function pause(){playing=false;if(AC)AC.suspend();$('play').textContent='▶ RESUME'}
+function seekTo(beat){if(!AC)initAudio();started=true;const now=AC.currentTime;
+  B.song.gain.cancelScheduledValues(now);B.song.gain.setTargetAtTime(0,now,.015);B.song.gain.setTargetAtTime(1,now+.22,.05);
+  t0=now+.25-beat*SPB;nextStep=Math.ceil(beat*4);visQ.length=0}
+
+// ══════════════════════════════════════════
+// §7 UI AND MAIN LOOP
+// ══════════════════════════════════════════
+let shownSec=-1,wall=0,lastTs=0,seeking=false;
+function syncSliders(){$('sA').value=Math.log10(P.a/1000);$('sW').value=round(P.rel*100);$('sH').value=P.h;$('sP').value=P.pol;$('sV').value=P.vol;
+  $('vA').textContent=fmtA(P.a);$('vW').textContent=round(P.rel*100)+' %';$('vH').textContent=P.h.toFixed(1)+'°';$('vP').textContent=P.pol<0?'off':round(P.pol)+'°';$('vV').textContent=round(P.vol*100)+' %'}
+function setAuto(v){P.auto=v;$('auto').classList.toggle('on',v);$('auto').setAttribute('aria-pressed',v)}
+function showSec(i,isPlaying){const s=SECS[i];$('ck').textContent=isPlaying?`${i+1} / 8 · ${s.n}`:'6 / 8 · THE ARC (poster)';$('ct').textContent=s.t;$('ce').textContent=s.e;
+  if(isPlaying){const e=$('sec');e.textContent=s.n;e.style.opacity='.92';setTimeout(()=>e.style.opacity='0',2600)}}
+const fmtT=s=>flr(s/60)+':'+String(flr(s%60)).padStart(2,'0');
+function loop(ts){
+  requestAnimationFrame(loop);const dt=min(.05,(ts-lastTs)/1000||.016);lastTs=ts;wall+=dt;
+  const beat=beatNow(),live=started&&beat<TOTAL-.01;let si=5;
+  if(live)si=automate(beat);else{VIS.bow=1;VIS.sec=1;VIS.rain=.8;if(started&&playing){playing=false;started=false;$('play').textContent='▶ REFRACT';if(P.auto){P.a=350;P.rel=.12;P.pol=-1}}}
+  if(si!==shownSec||(!live&&shownSec!==-2)){shownSec=live?si:-2;showSec(si,live)}
+  // visual events that have come due
+  const now=AC?AC.currentTime:0;for(let i=visQ.length-1;i>=0;i--)if(visQ[i].t<=now){const e=visQ[i];if(e.i!=null)glow[e.i]=max(glow[e.i],.4+e.v*.8);if(e.pulse)pulse=max(pulse,e.pulse);visQ.splice(i,1)}
+  for(let i=0;i<7;i++)glow[i]*=exp(-dt*3.2);pulse*=exp(-dt*5);
+  // rebuild the Airy table when the rain changes
+  const key=P.a.toFixed(1)+'|'+P.rel.toFixed(3);if(key!==lutKey&&ts-lastLut>110){lutKey=key;lastLut=ts;buildLUT(P.a,P.rel);uploadLUT()}
+  syncSliders();
+  if(!seeking)$('seek').value=live?beat:0;$('time').textContent=fmtT(live?beat*SPB:0)+' / '+fmtT(TOTAL*SPB);
+  const b1=bow(nW(550),1),b2=bow(nW(550),2);
+  $('data').textContent=`a = ${fmtA(P.a)}  σ = ${round(P.rel*100)} %\nP₁ = ${(100*(b1.es-b1.ep)/(b1.es+b1.ep)).toFixed(0)} %  P₂ = ${(100*(b2.es-b2.ep)/(b2.es+b2.ep)).toFixed(0)} %\nsecond / first peak = ${(lutPeakRatio*100).toFixed(0)} %  δ = ${phrase.rup}`;
+  gl.viewport(0,0,cv.width,cv.height);gl.useProgram(prog);
+  gl.uniform2f(uni.uRes,cv.width,cv.height);gl.uniform1f(uni.uT,wall);gl.uniform1f(uni.uTanH,tanH);gl.uniform1f(uni.uPitch,pitch);gl.uniform1f(uni.uSunEl,P.h/DEG);
+  gl.uniform1f(uni.uBow,VIS.bow);gl.uniform1f(uni.uSec,VIS.sec);gl.uniform1f(uni.uRain,VIS.rain);gl.uniform1f(uni.uPol,P.pol>=0?1:0);gl.uniform1f(uni.uPolAng,max(P.pol,0)/DEG);gl.uniform1f(uni.uPulse,pulse);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,lutTex);gl.uniform1i(uni.uLut,0);gl.drawArrays(gl.TRIANGLES,0,3);
+  drawOverlay(si,beat,live)}
+function boot(saved){
+  if(!gl){$('err').style.display='grid';return}
+  try{initGL()}catch(e){$('err').style.display='grid';$('err').firstElementChild.textContent='The sky shader could not start: '+e.message;return}
+  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();$('err').style.display='grid';$('err').firstElementChild.textContent='The graphics context was lost. Reload the page to restart.'});
+  if(saved&&typeof saved.a==='number'){P.a=saved.a;P.rel=saved.rel;P.h=saved.h;P.vol=saved.vol}
+  resize();addEventListener('resize',resize);buildLUT(P.a,P.rel);uploadLUT();lutKey=P.a.toFixed(1)+'|'+P.rel.toFixed(3);setTimeout(buildLee,60);
+  $('play').onclick=()=>{try{playing?pause():play()}catch(e){$('play').textContent='AUDIO UNAVAILABLE'}};
+  const sk=$('seek');sk.addEventListener('pointerdown',()=>seeking=true);sk.addEventListener('change',e=>{seeking=false;try{seekTo(+e.target.value);if(!playing)play()}catch(_){}});
+  $('sA').oninput=e=>{setAuto(false);P.a=1000*pow(10,+e.target.value)};$('sW').oninput=e=>{setAuto(false);P.rel=+e.target.value/100};
+  $('sH').oninput=e=>{P.h=+e.target.value};$('sP').oninput=e=>{setAuto(false);P.pol=+e.target.value};
+  $('sV').oninput=e=>{P.vol=+e.target.value;if(B.master)B.master.gain.setTargetAtTime(P.vol,AC.currentTime,.03)};
+  $('auto').onclick=()=>setAuto(!P.auto);
+  addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|BUTTON/.test(e.target.tagName)){e.preventDefault();$('play').click()}});
+  window.claude?.hot?.snapshot?.(()=>({a:P.a,rel:P.rel,h:P.h,vol:P.vol}));
+  window.__song={P,VIS,seekTo,play,pause,sched,get AC(){return AC}};
+  requestAnimationFrame(loop)}
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
