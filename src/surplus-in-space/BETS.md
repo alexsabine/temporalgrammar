@@ -77,3 +77,13 @@ B6 The sort has no such store. For bubble sort, each child's walk along the line
 Four frames a week do not show single tips, so the tip-by-tip equality is not tested here, only its consequences.
 That needs hourly graphs with tracked tips (for example the AMOLF/SPUN arbuscular mycorrhizal time-lapses of Oyarte Galvez
 et al. 2025, or Schmieder et al. 2019), cited from memory and not yet looked at.
+
+## Added after RESULTS.md was first written, before this check was run
+
+B7 Is 0.16 per mm particular to the fungus? For each control frame keep the nodes where they are and rewire them two ways:
+   a Delaunay triangulation (about as direct as a planar network can be) and the minimum spanning tree of that
+   triangulation (the least material that joins them). Straight edges, the wood's rim nodes joined to its centre as in
+   the data. Fit the same slope b.
+   My guess: Delaunay under 0.08, spanning tree above 0.30, the fungus between them on every day in both species.
+   If the fungus sat on the Delaunay figure the steady 0.16 would say little; if the two rewirings are also steady from
+   day 1 to day 8 (change under 25%), steadiness is a property of the points and not of how the fungus joins them.
