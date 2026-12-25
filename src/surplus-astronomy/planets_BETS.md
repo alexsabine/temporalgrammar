@@ -1,4 +1,6 @@
-# Surplus in the sky: definitions and bets, written before anything was computed
+# Surplus in the sky: the planets. Definitions and bets, written before anything was computed
+
+(First filed under "astrology" through a mistyped word; the check is astronomy and is unchanged.)
 
 Astrology reads the planets as seen from Earth, along the zodiac. A planet's place is its ecliptic longitude. Seen from
 Earth it mostly moves forward, and at intervals it turns back (retrograde) and then forward again.
