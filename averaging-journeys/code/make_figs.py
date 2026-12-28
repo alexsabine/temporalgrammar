@@ -121,3 +121,65 @@ b.set_xlabel("drift per reading / noise per reading (ρ)"); b.set_ylabel("larges
 b.set_title("b  the echo limit", loc="left", fontsize=8.5)
 fig.tight_layout(); save(fig, "fig6_groups_echo")
 print("wrote", sorted(p.name for p in OUT.glob("*.pdf")))
+
+# Fig 7: two ordered groups meeting, element by element
+from functools import lru_cache
+import matplotlib.patches as mp
+def bmoves(w):
+    for i in range(len(w)-1):
+        if w[i][0] == "H" and w[i+1][0] == "L": yield i
+def bdes(w): return sum(w[i][0] == "H" and w[i+1][0] == "L" for i in range(len(w)-1))
+def route_extreme(n, best):
+    start = tuple(f"H{i}" for i in range(n)) + tuple(f"L{i}" for i in range(n))
+    @lru_cache(None)
+    def val(w):
+        ms = list(bmoves(w))
+        if not ms: return 0
+        opts = []
+        for i in ms:
+            q = w[:i] + (w[i+1], w[i]) + w[i+2:]; opts.append(max(0, bdes(q)-bdes(w)) + val(q))
+        return min(opts) if best else max(opts)
+    w = start; out = [w]
+    while list(bmoves(w)):
+        cands = []
+        for i in bmoves(w):
+            q = w[:i] + (w[i+1], w[i]) + w[i+2:]; cands.append((max(0, bdes(q)-bdes(w)) + val(q), i, q))
+        w = (min(cands) if best else max(cands))[2]; out.append(w)
+    return out
+n = 4; fig, axs = plt.subplots(1, 3, figsize=(7.0, 2.7), gridspec_kw=dict(width_ratios=[1, 1, 0.95]))
+traces = []
+for ax, best, ttl in ((axs[0], True, "a  fewest setbacks (3)"), (axs[1], False, "b  most setbacks (6)")):
+    R = route_extreme(n, best); traces.append([bdes(w) for w in R])
+    for e in R[0]:
+        ys = [w.index(e)+1 for w in R]
+        ax.plot(range(len(R)), ys, color=RED if e[0] == "H" else BLUE, lw=1.3, solid_capstyle="round")
+    for k in range(len(R)-1):
+        if traces[-1][k+1] > traces[-1][k]: ax.axvspan(k, k+1, color="#F2E3B3", lw=0, zorder=0)
+    ax.set_xlabel("moves made"); ax.set_ylim(8.5, 0.5); ax.set_yticks(range(1, 9)); ax.set_title(ttl, loc="left", fontsize=8.5)
+axs[0].set_ylabel("position in the line")
+axs[0].plot([], [], color=RED, lw=1.3, label="group A"); axs[0].plot([], [], color=BLUE, lw=1.3, label="group B")
+axs[0].legend(fontsize=7, loc="upper center", bbox_to_anchor=(0.5, -0.24), ncol=2)
+axs[2].step(range(len(traces[0])), traces[0], where="post", color=INK, lw=1.5, label="fewest setbacks")
+axs[2].step(range(len(traces[1])), traces[1], where="post", color=GREY, lw=1.5, label="most setbacks")
+axs[2].set_xlabel("moves made"); axs[2].set_ylabel("meeting points (local count)"); axs[2].set_ylim(0, 4.6); axs[2].legend(fontsize=7)
+axs[2].set_title("c  the local count on each route", loc="left", fontsize=8.5)
+fig.tight_layout(); save(fig, "fig7_encounter"); print("fig7 rises", [sum(max(0, t[k+1]-t[k]) for k in range(len(t)-1)) for t in traces], [max(t) for t in traces])
+
+# Fig 8: what each kind of record determines
+fig, ax = plt.subplots(figsize=(7.0, 2.5)); ax.axis("off"); ax.set_xlim(0, 100); ax.set_ylim(0, 40)
+cols5 = ["#F4F4F4", "#E3EAF4", "#C7D5EA", "#9DB5D8", "#1F4E8C"]
+items = [("Mean at\neach time", "Surplus seen\n0", "hides every\nopposed step"),
+         ("Distribution at\neach time", "Surplus seen\n1.90", "hides who was\nwhere next"),
+         ("Consecutive\npairs", "mean Surplus\n3.49, exact", "hides who bore\nthe setbacks"),
+         ("Any r times\njointly", "the same, and\nr-point statistics", "hides the rest of\neach history"),
+         ("Whole routes\nkept", "every route's\nSurplus", "nothing, for\nthis measure")]
+for i, (a, b, c) in enumerate(items):
+    x = 1 + i*20; h = 14 + i*4
+    ax.add_patch(mp.FancyBboxPatch((x, 2), 17.5, h, boxstyle="round,pad=0.3", fc=cols5[i], ec=INK, lw=0.6))
+    tc = "white" if i == 4 else INK
+    ax.text(x+8.75, 2+h-1.2, a, ha="center", va="top", fontsize=8, fontweight="bold", color=tc)
+    ax.text(x+8.75, 2+h-8.2, b, ha="center", va="top", fontsize=7.3, color=tc)
+    ax.text(x+8.75, 2+h+2.2, c, ha="center", va="bottom", fontsize=7.3, color=RED)
+    if i < 4: ax.annotate("", xy=(x+20.2, 9), xytext=(x+18.3, 9), arrowprops=dict(arrowstyle="-|>", color=INK, lw=0.8))
+ax.text(1, 38.5, "what the record still hides", fontsize=7.3, color=RED, va="top")
+fig.tight_layout(); save(fig, "fig8_records")
