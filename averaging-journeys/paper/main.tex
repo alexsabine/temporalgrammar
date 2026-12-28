@@ -1,0 +1,581 @@
+\pdfoutput=1
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=25mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[labelfont=bf,labelsep=space,font=small]{caption}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\captionsetup[figure]{name=Fig.}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\DeclareMathOperator{\Inv}{Inv}
+\DeclareMathOperator{\Des}{Des}
+\DeclareMathOperator{\iDes}{iDes}
+\DeclareMathOperator{\LIS}{LIS}
+\newcommand{\bibent}{\par\noindent\hangindent=1.5em\hangafter=1}
+\newcommand{\lead}[1]{\par\smallskip\noindent\textbf{#1}\ }
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{result}{Computed result}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\setlist{itemsep=2pt,topsep=4pt,leftmargin=1.6em}
+\hypersetup{pdftitle={Averaging Journeys in a Self-Sorting Array},pdfauthor={Alexander Sabine}}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Averaging Journeys in a Self-Sorting Array\par}
+\vspace{0.35em}
+{\Large\bfseries Exact Results on Setbacks, Cancellation\\ and What Pooled Records Hide\par}
+\vspace{0.9em}
+{\large Alexander Sabine}\quad{\small ORCID \href{https://orcid.org/0000-0001-8462-2656}{0000-0001-8462-2656}}\par
+\vspace{0.3em}
+\href{mailto:alexander@activeinference.institute}{\texttt{alexander@activeinference.institute}}\par
+\vspace{0.5em}
+28 December 2026\par
+\end{center}
+
+\begin{abstract}
+\noindent A line of numbers is sorted by exchanging neighbours that stand in the wrong order, with no central controller. Each way of finishing is a route. A local count of disorder can rise along a route, and the distance a route travels beyond the direct distance is its Surplus. I collect the exact results on what happens when many routes are pooled into one averaged journey. Averaging never adds Surplus and removes it only at steps where routes move in opposite directions. From the reversed line the equal-weight mean never rises, for lines of any length, which settles a conjecture of the companion paper. The least number of rises is given by a matching formula on lines with no decreasing run of three, and some route always keeps the count within one of where it began. One-time snapshots of a population bound the Surplus of its members from below and do not determine it, and no fixed number of observation times does. An exact census of every start of up to eight elements shows that in 25,505 of 26,112 starts that force a rise, the mean is smoother than any route that can be walked. I state each result with its proof or its status, and then set out, as interpretation, what the results suggest for weight averaging in learning systems, for pooled human judgements, and for the study of representation within and between groups.
+
+\medskip
+\noindent\textbf{Keywords} self-organised sorting; weak order; reduced words; trajectory averaging; weight averaging; preference aggregation; optimal transport; identifiability; collective behaviour
+\end{abstract}
+
+\section{Introduction}
+
+Zhang, Goldstein and Levin (2025) studied sorting algorithms in which every cell of an array follows a local rule and no controller oversees the whole. They measured progress with a count of neighbouring cells that stand out of order, and reported that the count sometimes rises before it falls. A companion paper (Sabine, 2026c) reads that finding with two rulers, a local one and a global one, and asks what becomes of such rises when many runs are pooled.
+
+This paper is the mathematical addendum to that one. It contains no new position. It states the model, proves what can be proved, labels what is counted and what is conjectured, and then lists the interpretations separately. It adds five results that the companion paper does not contain.
+
+\lead{Contributions.}
+\begin{itemize}
+\item \textbf{The averaging theorem and its decomposition} (Theorem~\ref{thm:avg}, Corollaries~\ref{cor:step} to \ref{cor:bt}). Averaging trajectories with common endpoints never adds Surplus. The loss at each step is twice the smaller of the mean rise and the mean fall, and it splits exactly into a part within groups and a part between them.
+\item \textbf{The reversed line, for every length} (Theorem~\ref{thm:c1}). Under equal weights on routes, the mean local count from the reversed line never rises. This was Conjecture C1 of the companion paper, checked there for up to eight elements.
+\item \textbf{A bound on peak disorder} (Theorem~\ref{thm:peak}). From any start some route never takes the local count more than one above its starting value.
+\item \textbf{A formula for the least number of rises} (Theorem~\ref{thm:match}). On lines with no decreasing subsequence of length three it equals a maximum matching number minus the starting count. Two ordered groups that must cross need exactly $\min(m,n)-1$ rises.
+\item \textbf{A hierarchy of pooled records} (Theorem~\ref{thm:snap}, Proposition~\ref{prop:nonid}). One-time distributions give a lower bound on the mean Surplus that lies between the Surplus of the mean and the truth. Consecutive pairs fix the mean Surplus and not its distribution. Agreement on every set of $r$ observation times does not fix the law of the routes.
+\item \textbf{An exact census through eight elements} (Section~\ref{sec:census}), extending the companion paper's tables by one size, with two conjectures.
+\end{itemize}
+
+\lead{Status of the results.} Results labelled Lemma, Theorem, Corollary or Proposition are proved here. Results labelled Computed result are exact counts over all routes for the sizes stated and are not proved in general. Conjectures are marked as such. Several of the lemmas are standard, and Section~\ref{sec:related} says which. I make no claim of priority for the new proofs. A search of the literature on random sorting networks and the weak order has not been completed.
+
+\lead{Why this belongs to neural and evolutionary computing.} The model is a decentralised system of identical units with local rules, and its routes are the reduced words of a permutation. The operation studied, the step-by-step mean of many trajectories, is the operation at the centre of federated averaging, model soups, stochastic weight averaging and the recombination step of evolution strategies. Section~\ref{sec:ne} states the correspondence and its limits.
+
+\section{Model and definitions}
+
+\begin{definition}[Lines, moves and routes]
+A \emph{line} of $n$ elements is a permutation $p=(p_1,\dots,p_n)$ of $\{1,\dots,n\}$. A \emph{move} at position $i$ is allowed when $p_i>p_{i+1}$ and exchanges the two. The sorted line is $e=(1,\dots,n)$ and the reversed line is $w_0=(n,\dots,1)$. A \emph{route} from a start $w$ is a sequence $w=q_0,q_1,\dots,q_L=e$ in which each $q_{k+1}$ follows from $q_k$ by one move. $N(w)$ is the number of routes from $w$, and $N(w\to q)$ the number of move sequences from $w$ to $q$.
+\end{definition}
+
+\begin{definition}[Rulers]
+The \emph{global ruler} is $\Inv(p)=\#\{(i,j)\mid i<j,\ p_i>p_j\}$, the number of all pairs out of order. The \emph{local ruler} is $\Des(p)=\#\{i\mid p_i>p_{i+1}\}$, the number of neighbours out of order. For $1\le h\le n-1$ the \emph{window ruler} $D_h(p)$ counts pairs of positions at most $h$ apart whose values are out of order, so $D_1=\Des$ and $D_{n-1}=\Inv$. The \emph{value ruler} is $\iDes(p)=\Des(p^{-1})$, the number of $i$ such that $i+1$ stands somewhere to the left of $i$. The companion paper calls the global ruler the Eagle's and the local ruler the Mole's.
+\end{definition}
+
+\begin{definition}[Trace, travel and Surplus]
+The trace of a route on a ruler $f$ is $t_k=f(q_k)$. Its travel is $C=\sum_k|t_{k+1}-t_k|$, its direct distance is $C^{*}=|t_L-t_0|$, and its \emph{Surplus} is $S=C-C^{*}$. The total of its rises is $U=\sum_k\max(0,t_{k+1}-t_k)$. The same definitions apply to any real sequence. For a start $w$, $S_{\min}(w)$ and $U_{\min}(w)$ are the least local Surplus and the least number of rises over its routes, and $w$ \emph{forces a rise} when $U_{\min}(w)>0$.
+\end{definition}
+
+\begin{definition}[Averaged journey and weightings]
+Given a probability measure $\mu$ on the routes of $w$, the averaged journey on a ruler $f$ is $m_k=\E_\mu[f(q_k)]$. The \emph{uniform} measure gives every complete route the same weight. The \emph{random scheduler} chooses one of the available moves with equal probability at each step. These are different measures, and results are stated for the uniform measure unless the scheduler is named.
+\end{definition}
+
+Fig.~\ref{fig:model} shows the whole model for four elements and one start of six.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig1_model.pdf}
+\caption{The model. \textbf{a} All 24 lines of four elements, arranged by the global count. Each edge is a legal move and leads one level down. Colour shows the local count. A red edge is a move at which the local count rises. The 16 routes from 4321 are the paths from top to bottom. \textbf{b} The start 361542. Every one of its 432 routes rises at least once on the local ruler. Their equal-weight mean, in black, never rises.}
+\label{fig:model}
+\end{figure}
+
+\section{Basic facts}
+
+Lemmas~\ref{lem:inv} to \ref{lem:count} are standard (Knuth, 1998; Björner and Brenti, 2005; Stanley, 1984). They are proved or cited here so that the paper can be checked by hand.
+
+\begin{lemma}[One move, one inversion]\label{lem:inv}
+Every move lowers $\Inv$ by exactly one. Every route from $w$ has length $L=\Inv(w)$ and exchanges each pair of values inverted in $w$ exactly once, and no other pair. Routes from $w$ differ only in the order of the same $L$ exchanges.
+\end{lemma}
+\begin{proof}
+A move at $i$ exchanges $a=p_i>b=p_{i+1}$, and the pair $\{a,b\}$ goes from inverted to not inverted. Any other pair either involves neither position and is unchanged, or involves one of $a,b$ and a value $c$ elsewhere. Since $c$ stands on the same side of both positions before and after, its order relative to $a$ and to $b$ is unchanged. So $\Inv$ falls by exactly one. A pair once put right is never exchanged again, since moves exchange only inverted neighbours. A route ends at $e$, so each pair inverted in $w$ is exchanged exactly once.
+\end{proof}
+
+\begin{lemma}[Surplus is twice the rises]\label{lem:2u}
+For a real sequence $t_0,\dots,t_L$ with $t_L\le t_0$, $S=2U$. Every global trace has $S=0$.
+\end{lemma}
+\begin{proof}
+Let $F=\sum_k\max(0,t_k-t_{k+1})$. Then $C=U+F$ and $t_0-t_L=F-U\ge0$, so $C^{*}=F-U$ and $S=2U$. The global trace never rises, by Lemma~\ref{lem:inv}.
+\end{proof}
+
+\begin{lemma}[Window rulers move by at most one]\label{lem:window}
+A move changes $D_h$ by $-1$, $0$ or $+1$. Some move in some line of $n$ elements raises $D_h$ if and only if $h<\lfloor n/2\rfloor$. In particular a move exchanging $a>b$ at positions $i,i+1$ changes $\Des$ by
+\[
+-1+[\,b<p_{i-1}<a\,]+[\,b<p_{i+2}<a\,],
+\]
+where a bracket is 1 if the position exists and the condition holds, and 0 otherwise.
+\end{lemma}
+\begin{proof}
+The exchanged pair leaves the count. Take a position $j<i$ holding $x$, at distance $d=i-j$. If $d<h$ both of its pairs with the two exchanged positions are counted before and after, and together they are unchanged. If $d>h$ neither is counted. If $d=h$ only the pair with position $i$ is counted. It compares $x$ with $a$ before and with $b$ after, so the count gains one exactly when $b<x<a$. The same holds on the right for position $i+1+h$. A rise needs both outer positions to exist, which requires $n\ge 2h+2$. Conversely, when $n\ge2h+2$ place $a=n$ and $b=1$ at positions $h+1,h+2$ and any other values at positions $1$ and $2h+2$.
+\end{proof}
+
+\begin{lemma}[Counting]\label{lem:count}
+$N(w_0)$ is the number of standard Young tableaux of staircase shape $(n-1,\dots,1)$ (Stanley, 1984; Edelman and Greene, 1987). Under the uniform measure,
+\[
+m_k=\frac{1}{N(w)}\sum_{\Inv(q)=\Inv(w)-k}N(w\to q)\,N(q)\,f(q),
+\]
+\[
+\E[U]=\frac{1}{N(w)}\sum_{q\to r}N(w\to q)\,N(r)\,\max\bigl(0,f(r)-f(q)\bigr).
+\]
+\end{lemma}
+\begin{proof}
+By Lemma~\ref{lem:inv} each route passes through exactly one line $q$ with $\Inv(q)=\Inv(w)-k$ at step $k$, and $N(w\to q)N(q)$ routes do so. Each move $q\to r$ is used by $N(w\to q)N(r)$ routes.
+\end{proof}
+
+The counting formulas make every average in this paper exact. For eight elements there are 48,608,795,688,960 routes from the reversed line, and none needs to be listed.
+
+\section{Averaging}
+
+\begin{theorem}[Averaging never adds Surplus]\label{thm:avg}
+Let $\mu$ be a probability measure on a finite set of real sequences $t^{(r)}_0,\dots,t^{(r)}_L$ that share their first value and their last value. Let $m_k=\E_\mu[t^{(r)}_k]$ and $\Delta^{(r)}_k=t^{(r)}_{k+1}-t^{(r)}_k$. Then
+\[
+\E_\mu[S]-S(m)\;=\;\sum_{k=0}^{L-1}\Bigl(\E_\mu\bigl|\Delta_k\bigr|-\bigl|\E_\mu\Delta_k\bigr|\Bigr)\;\ge\;0,
+\]
+and the $k$th term is zero if and only if, among sequences of positive weight, the steps $\Delta_k$ do not take both signs.
+\end{theorem}
+\begin{proof}
+All the sequences and their mean share first and last values, so $C^{*}$ is the same for each of them and for $m$. The travel of $m$ is $\sum_k|\E\Delta_k|$ by linearity, and the expected travel is $\sum_k\E|\Delta_k|$. Each term is non-negative since $|\E X|\le\E|X|$, with equality exactly when $X$ does not take both signs.
+\end{proof}
+
+\begin{corollary}[What is removed at each step]\label{cor:step}
+With $\Delta^{+}=\max(\Delta,0)$ and $\Delta^{-}=\max(-\Delta,0)$, the $k$th term equals $2\min(\E\Delta^{+}_k,\E\Delta^{-}_k)$. For sequences that end no higher than they begin, $\E S=2\sum_k\E\Delta^{+}_k$, which depends only on the joint distributions of consecutive values.
+\end{corollary}
+\begin{proof}
+$\E|\Delta|=\E\Delta^{+}+\E\Delta^{-}$, $\E\Delta=\E\Delta^{+}-\E\Delta^{-}$, and $x+y-|x-y|=2\min(x,y)$ for $x,y\ge0$. The second statement follows from Lemma~\ref{lem:2u}.
+\end{proof}
+
+\begin{corollary}[Within and between groups]\label{cor:committee}
+Let the sequences be divided into groups $g$ with weights $w_g>0$ summing to 1, and write $\E_g$ for the mean within group $g$. At any step,
+\[
+\E|\Delta|-|\E\Delta| \;=\; \underbrace{\sum_g w_g\bigl(\E_g|\Delta|-|\E_g\Delta|\bigr)}_{\text{erased within groups}} \;+\; \underbrace{\Bigl(\sum_g w_g|\E_g\Delta|-|\E\Delta|\Bigr)}_{\text{erased between groups}},
+\]
+and both terms are non-negative. The first is zero exactly when no group contains steps of both signs. The second is zero exactly when the group means do not take both signs. For judgements of $\pm1$ in which a share $p_g$ of group $g$ prefers the first of two options, the total erased is $2\min(p,1-p)$ with $p=\sum_g w_gp_g$, of which $\sum_g w_g\,2\min(p_g,1-p_g)$ is erased within groups.
+\end{corollary}
+\begin{proof}
+Add and subtract $\sum_g w_g|\E_g\Delta|$. Each bracket is an instance of the quantity in Theorem~\ref{thm:avg}.
+\end{proof}
+
+\begin{corollary}[A contested comparison under a Bradley--Terry model]\label{cor:bt}
+Suppose a share $p\in(0,1)$ of comparisons favours the first of two options, and the probability of that preference is modelled as $1/(1+e^{-d})$ with $d$ the difference of their fitted rewards. The maximum-likelihood value is $d=\log\bigl(p/(1-p)\bigr)$, which is 0 at $p=\tfrac12$.
+\end{corollary}
+\begin{proof}
+The log-likelihood is strictly concave in $d$ with derivative $p-1/(1+e^{-d})$.
+\end{proof}
+
+\begin{remark}
+Theorem~\ref{thm:avg} uses only the triangle inequality. Its content is the exact accounting. The loss is located step by step, it is zero wherever the pooled members move the same way, and Corollary~\ref{cor:committee} says how much of it any grouping avoids.
+\end{remark}
+
+\section{The reversed line}
+
+\begin{lemma}[Reversal symmetry]\label{lem:rev}
+For the start $w_0$ with $L=\binom n2$, $\Des(q_{L-k})$ has the same distribution as $n-1-\Des(q_k)$ under the uniform measure. In particular $m_k+m_{L-k}=n-1$.
+\end{lemma}
+\begin{proof}
+Let $c(p)=(n+1-p_1,\dots,n+1-p_n)$, so $\Des(c(p))=n-1-\Des(p)$. Given a route $q_0,\dots,q_L$ from $w_0$, the sequence $q'_k=c(q_{L-k})$ is again a route from $w_0$, and the map is an involution on routes. This is a case of the symmetry of random sorting networks (Angel et al., 2007).
+\end{proof}
+
+\begin{theorem}[The mean from the reversed line never rises]\label{thm:c1}
+Let $q_0=w_0,\dots,q_L=e$ be a uniformly random route from the reversed line of $n\ge2$ elements. Then the following hold for every $k$.
+\begin{enumerate}[label=(\roman*)]
+\item $q_k$ and $q_k^{-1}$ have the same distribution;
+\item $\Des(q_k)$ has the same distribution as $\iDes(q_k)$;
+\item $\iDes$ never rises along any route, so $\E[\Des(q_k)]$ is non-increasing in $k$ and the averaged local journey has Surplus 0.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+Write $s_i$ for the exchange of positions $i,i+1$ and $r(u)$ for the number of reduced words of a permutation $u$, that is, of shortest expressions of $u$ as a product of the $s_i$. A move is a right multiplication by some $s_i$ that lowers $\Inv$, so $N(q)=r(q)$ and $N(w_0\to q)=r(q^{-1}w_0)$. The probability that the route passes through $q$ is therefore $r(q^{-1}w_0)\,r(q)/r(w_0)$.
+
+Two symmetries of $r$ are elementary. Reversing a reduced word gives $r(u)=r(u^{-1})$. Conjugation by $w_0$ sends $s_i$ to $s_{n-i}$ and reduced words to reduced words, so $r(w_0uw_0)=r(u)$. Hence
+\[
+r(q\,w_0)=r\bigl((q\,w_0)^{-1}\bigr)=r(w_0\,q^{-1})=r\bigl(w_0(w_0q^{-1})w_0\bigr)=r(q^{-1}w_0).
+\]
+The probability of passing through $q^{-1}$ is $r(q\,w_0)\,r(q^{-1})/r(w_0)=r(q^{-1}w_0)\,r(q)/r(w_0)$, the same as for $q$. Since $\Inv(q^{-1})=\Inv(q)$, both lie at the same step. This proves (i), and (ii) follows since $\iDes(q)=\Des(q^{-1})$.
+
+For (iii), a move exchanges two values $a>b$ that stand next to each other and changes the relative order of no other pair of values. So the set of $i$ with $i+1$ to the left of $i$ either loses one member, when $a=b+1$, or is unchanged. Thus $\iDes(q_{k+1})\le\iDes(q_k)$ on every route, and by (ii) $\E[\Des(q_k)]=\E[\iDes(q_k)]$ is non-increasing.
+\end{proof}
+
+\begin{corollary}[Stochastic monotonicity, and all window rulers]\label{cor:stoch}
+From the reversed line under the uniform measure, $\Des(q_k)$ is stochastically non-increasing in $k$. The same holds for every ruler $F(q)=\sum_{i<j}a_{ij}[q_i>q_j]$ with $a_{ij}\ge0$, and in particular for every window ruler $D_h$.
+\end{corollary}
+\begin{proof}
+$F(q^{-1})$ is a non-negative weighted count of pairs of values that are out of order, with weights fixed by the values. Each move puts one such pair right and changes no other, so $F(q_k^{-1})$ never rises on any route. By (i), $F(q_k)$ has the same distribution as $F(q_k^{-1})$.
+\end{proof}
+
+In words, the average of the local ruler from the reversed line equals the average of a second ruler that no route can make rise. Every route may stumble on the first, and the population as a whole is counted, without loss, by the second. Fig.~\ref{fig:reversed} shows the mean and what it leaves out.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig2_reversed.pdf}
+\caption{The reversed line under equal weights. \textbf{a} The mean local count, scaled by its starting value $n-1$, against the fraction of moves made. It never rises (Theorem~\ref{thm:c1}) and is symmetric about its midpoint (Lemma~\ref{lem:rev}). \textbf{b} The mean Surplus of a route grows with $n$, from 1 at $n=4$ to 15.2 at $n=9$, while the Surplus of the mean route is exactly 0 for every $n$.}
+\label{fig:reversed}
+\end{figure}
+
+\begin{proposition}[Which starts share the symmetry]\label{prop:layered}
+Under the uniform measure, $q_k$ and $q_k^{-1}$ have the same distribution at every step if and only if the start is \emph{layered}, that is, made of decreasing runs of consecutive values placed in increasing order. There are $2^{n-1}$ such starts, and from each of them the mean local count never rises.
+\end{proposition}
+\begin{proof}
+\emph{Necessity.} At step 0 the symmetry requires $w=w^{-1}$. At step 1 the possible states are $ws_i$ for the descents $i$ of $w$, and the set must be closed under inversion. Now $(ws_i)^{-1}=s_iw$, which exchanges the values $i$ and $i+1$ in $w$, while $ws_j$ exchanges the values at positions $j,j+1$. So for each descent position $i$ there is a descent position $j$ with $\{w_j,w_{j+1}\}=\{i,i+1\}$. The map $i\mapsto j$ is injective on a finite set, hence onto, so every descent of $w$ joins two consecutive values. Each maximal decreasing run is then an interval of consecutive values. Neighbouring runs meet at an ascent, so the intervals increase from left to right.
+
+\emph{Sufficiency.} Let $w$ be layered with blocks $B_1,\dots,B_b$. No pair of values from different blocks is inverted, so a route is an interleaving of one route for each block, and every interleaving is legal. The uniform measure on routes is therefore the product of the uniform measures on block routes with a uniformly chosen interleaving. A state at step $k$ is a tuple $(q^1,\dots,q^b)$, and the number of moves made in block $j$ is fixed by $\Inv(q^j)$. Its probability is a factor depending only on those numbers, times the product of the block probabilities. Inversion acts block by block, preserves each $\Inv(q^j)$, and preserves each block probability by Theorem~\ref{thm:c1}(i). The last statement follows as in Theorem~\ref{thm:c1}(iii). A layered start is fixed by where its runs end, which gives $2^{n-1}$ choices.
+\end{proof}
+
+\begin{remark}[The weighting matters]
+Theorem~\ref{thm:c1} is a statement about equal weights on complete routes. Under the random scheduler the mean from the reversed line of five rises once, with averaged Surplus $1/27$. The symmetry (i) fails for that measure.
+\end{remark}
+
+\begin{remark}
+The symmetry of Proposition~\ref{prop:layered} is sufficient for a monotone mean and is not necessary. The start 361542 is not layered, and its mean never rises (Fig.~\ref{fig:model}b). Section~\ref{sec:census} counts all such starts.
+\end{remark}
+
+\section{The least number of rises, and the peak}
+
+Two different costs can be asked of a route. One is cumulative, the number of rises $U$. The other is the highest value the local count reaches.
+
+\begin{theorem}[Peak bound]\label{thm:peak}
+For a start $p$ let $P(p)=\min_{\text{routes}}\max_k\Des(q_k)$. Then
+\[
+\Des(p)\;\le\;P(p)\;\le\;\Des(p)+1,
+\]
+and the upper bound is attained by $p=2413$.
+\end{theorem}
+\begin{proof}
+The lower bound holds since $q_0=p$. For the upper bound use the following route. Keep a sorted prefix holding the smallest values. At each stage take the smallest value $x$ of the remaining suffix and move it left, one exchange at a time, to the front of the suffix. Each exchange is legal since $x$ is smaller than its left neighbour.
+
+Write the suffix at the start of a stage as $A\,x\,B$, and at a later moment of the stage as $C\,x\,E\,B$ with $A=CE$. Comparisons inside $C$, $E$ and $B$ are unchanged, and $x$ is smaller than every other value of the suffix. At the start of the stage the junction of $E$ with $x$ is a descent when $E$ is non-empty, and the junction of $x$ with $B$ is not. At the later moment the junction of $C$ with $x$ is a descent when $C$ is non-empty, the junction of $x$ with $E$ is not, the junction inside $A$ between $C$ and $E$ is no longer compared, and the junction of $E$ with $B$ is new. So when $C$ and $E$ are both non-empty the count has changed by $[\text{descent at }E|B]-[\text{descent at }C|E]\le1$. When $C$ is empty the stage ends with suffix $x\,A\,B$, and the count is the count inside $A$ and $B$ plus at most one for the junction $A|B$, which is no more than at the start of the stage, where the junction $A|x$ contributed one. The boundary between the sorted prefix and the suffix is never a descent.
+
+So the count at the end of each stage is no higher than at its start, and within a stage it exceeds the stage's starting count by at most one. By induction over stages the count never exceeds $\Des(p)+1$. For $p=2413$ the only move gives $2143$ with count 2.
+\end{proof}
+
+\begin{theorem}[Least number of rises on 321-avoiding lines]\label{thm:match}
+Let $p$ have no decreasing subsequence of length three. Let $G(p)$ be its inversion graph, with the values as vertices and an edge for each inverted pair, and let $M(p)$ be the size of a maximum matching in $G(p)$. Then
+\[
+U_{\min}(p)\;=\;M(p)-\Des(p)\;=\;n-\LIS(p)-\Des(p),
+\]
+where $\LIS(p)$ is the length of a longest increasing subsequence. Moreover, for every route, $U=M(p)-\Des(p)+W$, where $W$ is the number of moves at which $\Des$ falls and $M$ does not.
+\end{theorem}
+\begin{proof}
+\emph{Setting.} A move deletes one edge of $G$ and creates none, so every line on a route also avoids $321$. In such a line a value with an inversion is either a \emph{top} (larger and earlier in each of its inversions) or a \emph{bottom} (smaller and later), and never both, since a value that is both gives a decreasing triple. So $G$ is bipartite. Its independent sets are the increasing subsequences, so a minimum vertex cover has $n-\LIS$ vertices, and König's theorem gives $M=n-\LIS$ (Lovász and Plummer, 1986). No two descents are adjacent, so the descents form a matching and $M\ge\Des$.
+
+\emph{Local lemma.} Let a move exchange $a>b$ at positions $i,i+1$. If the move does not lower $\Des$, it does not lower $M$. By Lemma~\ref{lem:window} a move that does not lower $\Des$ creates a new descent on the left or on the right. Suppose it is on the left, so $x=p_{i-1}$ satisfies $b<x<a$. Take a maximum matching. If it omits the edge $ab$ it survives the move. If it contains $ab$ and $x$ is unmatched, replace $ab$ by $xb$. If $x$ is matched to $c$, then $x$ is a top, since $xb$ is an inversion, so $c$ is later and smaller than $x$. As $a$ and $b$ are matched to each other, $c$ stands after $b$, and $a>x>c$ makes $ac$ an inversion. Replace $ab$ and $xc$ by $xb$ and $ac$. In each case a maximum matching avoids $ab$ and survives. The case on the right is the same with tops and bottoms exchanged. With $y=p_{i+2}$ and $b<y<a$, $y$ is a bottom. If $y$ is matched to $c$ then $c$ is earlier and larger than $y$, it stands before $a$, and $c>y>b$ makes $cb$ an inversion. Replace $ab$ and $cy$ by $ay$ and $cb$.
+
+\emph{Lower bound.} A move changes $M$ by $0$ or $-1$. Along a route $M$ falls from $M(p)$ to $0$, so exactly $M(p)$ moves lower it, and by the local lemma each of them lowers $\Des$. The number of moves that lower $\Des$ is therefore $M(p)+W$. Since $\Des$ ends at 0, the falls exceed the rises by $\Des(p)$, so $U=M(p)+W-\Des(p)$.
+
+\emph{Attainment.} It remains to find a route with $W=0$. If some move does not lower $\Des$, make it. It adds nothing to $W$. Otherwise every available move lowers $\Des$, and I claim one of them lowers $M$. First, every top is then the top of a descent. Suppose $p_i$ is a top and $p_i<p_{i+1}$. Let $j$ be the first later position with $p_j<p_i$. Then $j\ge i+2$, the values $x=p_{j-2}$ and $a=p_{j-1}$ are at least $p_i$, and $b=p_j$ is smaller than both. Avoidance of $321$ gives $x<a$, so the move at $j-1$ creates a descent on its left and does not lower $\Des$, a contradiction. By the mirror argument every bottom is the bottom of a descent. So there are exactly $\Des$ tops and $\Des$ bottoms and $M=\Des$. Take the leftmost descent $a>b$. The prefix ending at $a$ is increasing, and the value before $a$, if there is one, is less than $b$, since the move creates no descent on its left. So every value before $a$ is less than $b$, and $b$ has $a$ as its only neighbour in $G$. A matching of size $M$, which equals the number of bottoms, covers every bottom, so every maximum matching uses the edge $ab$. Deleting it leaves $b$ isolated and lowers $M$. That move lowers both $\Des$ and $M$ and adds nothing to $W$. Repeating, a route with $W=0$ is reached, since $\Inv$ falls at every move.
+\end{proof}
+
+\begin{corollary}[Two ordered groups that must cross]\label{cor:blocks}
+Let $p=(n+1,\dots,n+m,1,\dots,n)$, two increasing blocks with every cross pair inverted. Then $U_{\min}(p)=\min(m,n)-1$, so $S_{\min}(p)=2(\min(m,n)-1)$, and $P(p)=2$ when $m,n\ge2$. A single route attains both minima. The number of routes is the number of standard Young tableaux of an $m\times n$ rectangle.
+\end{corollary}
+\begin{proof}
+The line avoids $321$, $\LIS=\max(m,n)$ and $\Des=1$, so Theorem~\ref{thm:match} gives $U_{\min}=m+n-\max(m,n)-1$. When $m,n\ge2$ the only first move raises the count to 2, and Theorem~\ref{thm:peak} gives $P\le2$. Suppose $n\le m$. Move the first value of the low block to the front, then the second, and so on. Each such passage begins with one rise, from 1 to 2, except the last, which has no low value behind it. The count never exceeds 2 and there are $n-1$ rises. If $m<n$ use the mirror route, moving high values to the right. The routes correspond to the ways of removing the $mn$ cells of the rectangle one corner at a time.
+\end{proof}
+
+\begin{proposition}[Two groups mixed at random]\label{prop:mix}
+Interleave $n$ high and $n$ low values uniformly at random, keeping each group in its own order. Then $\E[\Des]=n/2$ and
+\[
+\E[U_{\min}]=\frac{n+1}{2}-\frac{4^{n}}{2\binom{2n}{n}}=\frac n2-\frac{\sqrt{\pi n}}{2}+\frac12+O(n^{-1/2}).
+\]
+\end{proposition}
+\begin{proof}
+Such a line avoids $321$. Write it as a word of ones (high) and zeros (low). An increasing subsequence consists of zeros from a prefix and ones from the rest, so $\LIS=n+Z$, where $Z$ is the maximum over prefixes, the empty one included, of the number of zeros minus the number of ones. Theorem~\ref{thm:match} gives $U_{\min}=n-Z-\Des$. Each of the $2n-1$ adjacent positions holds a one followed by a zero with probability $n^2/\bigl(2n(2n-1)\bigr)$, so $\E[\Des]=n/2$. By the reflection principle for a walk that returns to zero after $2n$ steps (Feller, 1968), $\Prob(Z\ge j)=\binom{2n}{n+j}/\binom{2n}{n}$ for $j\ge1$, and summing gives $\E[Z]=\bigl(4^n-\binom{2n}{n}\bigr)/\bigl(2\binom{2n}{n}\bigr)$. The asymptotic form follows from Stirling's formula.
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig5_groups.pdf}
+\caption{Two groups. \textbf{a} Two ordered groups of size $n$ that must cross completely (Corollary~\ref{cor:blocks}). The least Surplus grows as $2(n-1)$, the mean over routes grows faster, and the least possible peak of the local count stays at 2. \textbf{b} Two groups of size $n$ mixed at random (Proposition~\ref{prop:mix}). The mean of the least number of rises lies below the mean starting count by about $\sqrt{\pi n}/2$.}
+\label{fig:groups}
+\end{figure}
+
+\begin{remark}[Cumulative cost and peak cost are different]
+In Corollary~\ref{cor:blocks} the least number of rises grows without bound while the least peak stays at 2. Section~\ref{sec:census} shows the same separation across all starts. Most starts that force a rise do not force a higher peak.
+\end{remark}
+
+\section{What pooled records determine}
+
+Suppose that only pooled records of a population of routes are kept. Three kinds of record are common. The first is the mean at each time. The second is the distribution at each time, a set of snapshots. The third is the joint distribution at consecutive times.
+
+\begin{theorem}[Snapshot hierarchy]\label{thm:snap}
+Let $X_0,\dots,X_L$ be a random real sequence with fixed first value $a$ and last value $b\le a$, and let $\nu_k$ be the distribution of $X_k$. Let $S_{\mathrm{mean}}$ be the Surplus of the sequence $\E[X_k]$, and let $S_{\mathrm{snap}}$ be the least expected Surplus over all random sequences with the same one-time distributions $\nu_k$. Then
+\[
+S_{\mathrm{mean}}\;\le\;S_{\mathrm{snap}}\;\le\;\E[S],
+\qquad
+S_{\mathrm{snap}}=\sum_{k=0}^{L-1}W_1(\nu_k,\nu_{k+1})-(a-b),
+\]
+where $W_1$ is the 1-Wasserstein distance. For integer values with tails $H_k(j)=\Prob(X_k\ge j)$,
+\[
+S_{\mathrm{snap}}=2\sum_{k}\sum_{j}\max\bigl(0,H_{k+1}(j)-H_k(j)\bigr).
+\]
+\end{theorem}
+\begin{proof}
+For any coupling, $\E|X_{k+1}-X_k|\ge W_1(\nu_k,\nu_{k+1})$, and the coupling in which every $X_k$ is the same quantile of its own distribution attains equality for all $k$ at once. Subtracting the common direct distance gives the formula and the right-hand inequality. The left-hand inequality is Theorem~\ref{thm:avg} applied to the quantile coupling, whose mean is the same sequence $\E[X_k]$. On the line $W_1$ is the integral of the absolute difference of the distribution functions (Vallender, 1974), which is $\sum_j|H_{k+1}(j)-H_k(j)|$ for integers. Summing over $k$ and using Lemma~\ref{lem:2u} on each tail gives the last formula.
+\end{proof}
+
+For the start 361542 the three quantities are $0$, $205/108\approx1.90$ and $377/108\approx3.49$ (Fig.~\ref{fig:snap}). The snapshots recover a little over half of the mean Surplus. Under the quantile coupling 57 of 432 reconstructed walks never rise, while every real route does.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.72\textwidth]{figs/fig4_snapshot.pdf}
+\caption{Three records of the same 432 routes from 361542. The mean trace has Surplus 0. The best reconstruction from one-time distributions has mean Surplus 1.90 and includes 57 walks that never rise. The routes themselves have Surplus 2, 4 or 6 on 138, 266 and 28 routes, with mean 3.49, and none has Surplus 0.}
+\label{fig:snap}
+\end{figure}
+
+\begin{proposition}[What is not determined]\label{prop:nonid}
+\leavevmode
+\begin{enumerate}[label=(\alph*)]
+\item \emph{Consecutive pairs fix the mean Surplus and not its distribution.} There are two populations of legal routes from $54321$ with identical joint distributions of $(q_k,q_{k+1})$ for every $k$, in one of which the Surplus values are $0$ and $4$ and in the other $2$ and $2$.
+\item \emph{No fixed number of observation times suffices.} For every $r\ge1$ there are two populations of legal routes from a common start that agree on the joint distribution of $(q_{k_1},\dots,q_{k_r})$ for every choice of $r$ times and have different distributions of Surplus.
+\item \emph{The size of the hidden part.} For a start $w$ with $R$ routes, whose reachable lines and moves form a graph with $V$ vertices and $E$ edges, the measures on routes that induce a given strictly positive flow on every edge form a set of dimension $R-E+V-2$. This is $2$ for $4321$, $370$ for $361542$ and $646$ for $54321$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) The line $53124$ lies on routes from $54321$. There is a legal way from $54321$ to $53124$ with no rise and one with one rise, and likewise from $53124$ to $e$. Join the two prefixes to the two suffixes in the two possible ways. Each prefix and each suffix is used once in both populations, so every pair $(q_k,q_{k+1})$ occurs equally often in both. The Surplus values are $\{0,4\}$ when like is joined to like and $\{2,2\}$ otherwise. The means agree, as Corollary~\ref{cor:step} requires.
+
+(b) Take $b=r+1$ copies of $2431$ side by side, on disjoint intervals of values in increasing order. The start $2431$ has a route with no rise and a route with one rise, of the same length. Sort the copies one after another, choosing for copy $j$ the route given by a bit $\epsilon_j$. Let one population draw $(\epsilon_1,\dots,\epsilon_b)$ uniformly from the strings of even parity, and the other from those of odd parity. Any $r$ of the bits are uniformly distributed in both populations. A set of $r$ observation times can depend on at most $r$ bits, since each time falls within the sorting of one copy and the earlier copies are already sorted whatever their bits were. So the two populations agree on all such observations. Their Surplus is $2\sum_j\epsilon_j$, which is a multiple of 4 in one population and not in the other.
+
+(c) The measures on routes form a simplex of dimension $R-1$. The unit flows from $w$ to $e$ on a connected acyclic graph form a set of dimension $E-V+1$, and every such flow is a mixture of routes (Ahuja et al., 1993). The map from route measures to edge flows is affine and onto, so its fibre over an interior point has dimension $(R-1)-(E-V+1)$.
+\end{proof}
+
+\begin{remark}
+A measure on routes that is Markov in the full state is fixed by its consecutive-pair distributions, and the uniform measure is of this kind. The freedom in (a) to (c) is the freedom to depart from the Markov property while keeping the pooled record unchanged. The construction in (b) is a finite instance of a known phenomenon for continuous processes (Föllmer et al., 2000).
+\end{remark}
+
+\section{Exact counts for every start}\label{sec:census}
+
+Table~\ref{tab:census} gives the census of every unsorted start of four to eight elements under the uniform measure. All counts are exact and use integer arithmetic. The columns for four to seven elements agree with the companion paper, and the column for eight is new.
+
+\begin{table}[t]
+\centering\small
+\caption{Every start, every route, counted exactly under equal weights on routes.}\label{tab:census}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & $n=4$ & $n=5$ & $n=6$ & $n=7$ & $n=8$\\
+\midrule
+Unsorted starts & 23 & 119 & 719 & 5,039 & 40,319\\
+Starts whose routes differ in local trace & 8 & 91 & 674 & 4,972 & 40,223\\
+\quad of which the mean takes a fractional value & 8 & 91 & 674 & 4,972 & 40,223\\
+Starts that force a rise & 2 & 26 & 265 & 2,603 & 26,112\\
+\quad mean has less Surplus than every route & 0 & 13 & 213 & 2,410 & 25,505\\
+\quad snapshots allow less Surplus than every route & 0 & 4 & 76 & 1,055 & 14,374\\
+\quad mean never rises at all & 0 & 0 & 6 & 180 & 3,277\\
+\quad a higher peak is also forced & 2 & 10 & 37 & 168 & 898\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{result}[The mean is smoother than any route]\label{res:mean}
+Among starts that force a rise, the equal-weight mean has less Surplus than the smoothest route in 50\%, 80\%, 93\% and 98\% of cases for $n=5,6,7,8$. Under the random scheduler the corresponding counts for $n=5,6,7$ are 15, 231 and 2,508.
+\end{result}
+
+\begin{result}[Snapshots are smoother than any route]
+The least Surplus consistent with the one-time distributions is below that of the smoothest route in 15\%, 29\%, 41\% and 55\% of starts that force a rise, for $n=5,6,7,8$.
+\end{result}
+
+\begin{result}[No route walks the mean]\label{res:frac}
+For every unsorted start of three to eight elements in which the routes' local traces are not all the same, the equal-weight mean takes a non-integer value at some step. No route can then coincide with it.
+\end{result}
+
+\begin{result}[Setbacks are common and overload is rare]
+At $n=8$, 65\% of unsorted starts force a rise and 2.2\% force the local count above its starting value. Of the starts that force a rise, 97\% admit a route that never exceeds the starting count.
+\end{result}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig3_census.pdf}
+\caption{The census of Table~\ref{tab:census} as shares. \textbf{a} The share of starts that force a rise grows with $n$, while the share that force a higher peak falls. \textbf{b} Among starts that force a rise, the share in which the mean is smoother than every route, in which the snapshots allow a smoother walk than every route, and in which the mean never rises.}
+\label{fig:census}
+\end{figure}
+
+\begin{conjecture}[Fractional mean]\label{conj:frac}
+For every $n$ and every start whose routes do not all have the same local trace, the equal-weight mean of the local count is not an integer at some step.
+\end{conjecture}
+
+\begin{conjecture}[The mean undercuts every route in the limit]\label{conj:limit}
+The share of forcing starts whose equal-weight mean has less Surplus than every route tends to 1 as $n\to\infty$.
+\end{conjecture}
+
+Two further computed results of the companion paper are used in Section~\ref{sec:interp} and are restated for completeness. From the reversed line of six, walks rebuilt by drawing the count at each step independently from its one-time distribution never rise in 3.6\% of cases, against 0.8\% of real routes, and walks rebuilt as a chain from the consecutive-pair distributions keep the mean Surplus exactly, at 4.84, and never rise in 1.0\% of cases. For long lines under the random scheduler the spread of Surplus across routes of one start, relative to its mean, falls roughly as $1/n$ (sampled, $n$ up to 200).
+
+\section{Averaging fed back}\label{sec:tracker}
+
+The array has no feedback, since a route does not change the walker. A second model, a scalar tracker, shows what changes when a pooled estimate is fed back into its own input. The first two lemmas are classical (Kalman, 1960; Muth, 1960; Harvey, 1989).
+
+A quantity takes a random step each moment, $x_t=x_{t-1}+\omega_t$, and is seen through noise, $y_t=x_t+v_t$, with independent mean-zero terms of variance $Q>0$ and $R>0$. A tracker updates $\hat x_t=\hat x_{t-1}+K(y_t-\hat x_{t-1})$ with fixed gain $0<K\le1$. All statements are for its stationary state.
+
+\begin{lemma}[Best gain]\label{lem:gain}
+The stationary error variance is $\mathcal E(K)=\bigl((1-K)^2Q+K^2R\bigr)/\bigl(K(2-K)\bigr)$. It decreases on $(0,K^{*}]$ and increases on $[K^{*},1]$, where $K^{*}$ is the root in $(0,1)$ of $RK^2+QK-Q=0$.
+\end{lemma}
+\begin{proof}
+The error $e_t=x_t-\hat x_t$ satisfies $e_t=(1-K)(e_{t-1}+\omega_t)-Kv_t$. Taking variances gives the formula, and $\mathcal E'(K)=2(RK^2+QK-Q)/\bigl(K(2-K)\bigr)^2$.
+\end{proof}
+
+\begin{lemma}[Faster drift lowers the weight on the past]\label{lem:drift}
+$K^{*}=2/\bigl(1+\sqrt{1+4/\rho}\bigr)$ with $\rho=Q/R$. It increases strictly with $\rho$ and tends to 1. A tracker that reads the world once in every $m$ steps and holds its estimate between readings has best gain $K^{*}(m\rho)$.
+\end{lemma}
+\begin{proof}
+Divide the quadratic by $R$ and rationalise. Between readings $m$ independent steps accumulate, with variance $mQ$.
+\end{proof}
+
+\begin{lemma}[A tracker that hears its own echo]\label{lem:echo}
+Suppose the tracker observes $y_t=(1-a)(x_t+v_t)+a\,\hat x_{t-1}$ with $0\le a<1$ and uses a gain $0<K\le1$. Its estimate follows the recursion of Lemma~\ref{lem:gain} with gain $K(1-a)$. Its least error over such gains is $\mathcal E(K^{*})$ when $a\le1-K^{*}$ and $\mathcal E(1-a)>\mathcal E(K^{*})$ when $a>1-K^{*}$, and $\mathcal E(1-a)\to\infty$ as $a\to1$.
+\end{lemma}
+\begin{proof}
+$y_t-\hat x_{t-1}=(1-a)(x_t+v_t-\hat x_{t-1})$, so the effective gain is $K(1-a)\in(0,1-a]$. By Lemma~\ref{lem:gain} the least error over that interval is at $\min(K^{*},1-a)$.
+\end{proof}
+
+The largest share of echo that leaves the optimum attainable is $1-K^{*}(\rho)$, which is 38\% at $\rho=1$, 8\% at $\rho=10$ and 1\% at $\rho=100$ (Fig.~\ref{fig:echo}b). The cap $K\le1$ is what makes the limit bind. A tracker that knows which part of its input is echo can subtract it.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig6_groups_echo.pdf}
+\caption{\textbf{a} Corollary~\ref{cor:committee} in a worked case. Two equal groups hold 90\% and 10\% for an option. Pooled, the population is split evenly and the whole disagreement is erased. Averaged within groups, one fifth is erased and four fifths remain as a difference between two group means. \textbf{b} Lemma~\ref{lem:echo}. The largest share of its own echo that a tracker can absorb while still attaining its best error, against the ratio of drift to noise.}
+\label{fig:echo}
+\end{figure}
+
+\section{Interpretation}\label{sec:interp}
+
+Nothing in this section is a theorem. The model has one kind of move, a fixed end and no learning. The statements below say what each result would mean in a system where its hypotheses hold, and each names the result it rests on.
+
+\lead{Outcomes and processes.}
+\begin{itemize}
+\item \textbf{The same outcome can hide different processes.} All routes from a start make the same exchanges and reach the same end (Lemma~\ref{lem:inv}). Their Surplus differs with the order of the exchanges alone. An evaluation that reads only the start and the end cannot tell them apart.
+\item \textbf{Whether a setback appears depends on the ruler.} A rise on the local ruler is absent from the global ruler on the same moves (Lemmas~\ref{lem:inv} and \ref{lem:window}). A claim that a system went backwards is a claim about a system and a measure together.
+\item \textbf{Cumulative disruption and peak load are separate questions.} A process can be made to keep its worst moment within one unit of its starting point (Theorem~\ref{thm:peak}) even when the number of setbacks it must pass through is large (Corollary~\ref{cor:blocks}). A planner may be able to cap the peak and unable to avoid the setbacks.
+\end{itemize}
+
+\lead{Representation by an average.}
+\begin{itemize}
+\item \textbf{An honest average can describe no member.} Where members differ, the mean was never the path of any of them in any case counted (Computed result~\ref{res:frac}), and it is usually smoother than the smoothest path available (Computed result~\ref{res:mean}).
+\item \textbf{The average is smooth where members disagree, and for that reason.} The loss is located at the steps where some rise as others fall (Theorem~\ref{thm:avg}). A smooth aggregate is therefore weak evidence of smooth experience, and it is weakest where a population is most divided.
+\item \textbf{The weighting is part of the result.} Equal weight on routes and equal chance at each move give different means, and a property proved for one can fail for the other (Theorem~\ref{thm:c1} and the remark after Proposition~\ref{prop:layered}). Who is counted, and at what weight, should be reported with any average.
+\item \textbf{A norm built from many journeys should be used as a description.} The mean depends on the routes. In the array the routes do not consult it. Using it as a target for an individual asks that individual to follow a path that, in every case counted, no route follows.
+\end{itemize}
+
+\lead{Democratic aggregation.}
+\begin{itemize}
+\item \textbf{A contested question and an indifferent one can look the same.} For a single comparison the mean judgement is $2p-1$ and the disagreement erased is $2\min(p,1-p)$, largest at an even split. A fitted reward difference is zero at an even split whatever the strength of feeling (Corollaries~\ref{cor:step} and \ref{cor:bt}).
+\item \textbf{A tally can be exact and still lose the link between occasions.} One-time distributions leave a gap to the truth, consecutive pairs fix the mean of the Surplus and not who bore it, and no fixed number of observation times closes the gap (Theorem~\ref{thm:snap}, Proposition~\ref{prop:nonid}). Records of whole trajectories carry information that no pooled record of bounded order carries.
+\item \textbf{The classical impossibility results are a different matter.} Arrow (1951) and List and Pettit (2002) concern the consistency of aggregated rankings and judgements. The present results concern what an average of magnitudes erases. They are compatible, and neither implies the other.
+\end{itemize}
+
+\lead{Within groups and between groups.}
+\begin{itemize}
+\item \textbf{What a pool erases divides exactly into two parts.} One part is erased inside groups and one when group means are combined (Corollary~\ref{cor:committee}). Groups whose members agree in direction lose nothing by averaging among themselves, and their differences with other groups remain as differences between means.
+\item \textbf{The gain from grouping is conditional.} It is realised only where members of a group tend to move the same way. A group that contains a split erases it as a pool would. The corollary gives the size of the gain for any proposed grouping and does not say which grouping is right.
+\item \textbf{When two ordered groups must cross, the smaller sets the least cost.} The least number of setbacks is one fewer than the size of the smaller group, whatever the size of the larger (Corollary~\ref{cor:blocks}). The typical cost over routes is much higher than the least (Fig.~\ref{fig:groups}a), so the order in which the crossing is made matters a great deal.
+\item \textbf{Partial mixing lowers the least cost by less than might be expected.} For two groups already mixed at random the least number of setbacks is still about half the group size, less a term of order $\sqrt n$ (Proposition~\ref{prop:mix}).
+\end{itemize}
+
+\lead{Feedback.}
+\begin{itemize}
+\item \textbf{A pooled estimate that is fed its own output learns more slowly than it appears to.} Only the part of its input that is independent of itself moves it (Lemma~\ref{lem:echo}).
+\item \textbf{The tolerable share of echo falls as the world changes faster.} In fast-changing conditions a slowly revised institution or model needs more independent input, not less (Lemmas~\ref{lem:drift} and \ref{lem:echo}).
+\end{itemize}
+
+\section{Relevance to neural and evolutionary computing}\label{sec:ne}
+
+\begin{itemize}
+\item \textbf{Weight averaging.} Federated averaging (McMahan et al., 2017), model soups (Wortsman et al., 2022), stochastic weight averaging (Izmailov et al., 2018) and iterate averaging (Polyak and Juditsky, 1992) each take a mean over trajectories or their end points in parameter space. For each parameter separately, the size of a mean update is at most the mean size of the updates, with loss exactly where the updates disagree in sign. That is the inequality of Theorem~\ref{thm:avg} without its common-endpoint identity, which does not apply since merged models need not share an end point.
+\item \textbf{Recombination in evolution strategies.} Intermediate recombination replaces a population by a weighted mean of selected members (Hansen and Ostermeier, 2001). Corollary~\ref{cor:committee} gives the exact share of opposed steps that survives when the mean is taken within sub-populations and the sub-population means are kept distinct, as in island models.
+\item \textbf{Decentralised and cell-based computation.} The array is a minimal system of identical units acting on local information (Zhang et al., 2025). Theorems~\ref{thm:peak} and \ref{thm:match} bound what any schedule of such units can achieve on the local measure, and Theorem~\ref{thm:c1} describes the ensemble of all schedules of the fully disordered array.
+\item \textbf{Learning from pooled human feedback.} Reward models fitted to pooled comparisons (Christiano et al., 2017; Ouyang et al., 2022) are not averages of trajectories, and the theorem does not apply to them as stated. Corollary~\ref{cor:bt} applies to one comparison fitted alone. Work on pluralistic alignment (Sorensen et al., 2024; Chakraborty et al., 2024; Feffer et al., 2023) addresses the same loss from the side of method.
+\item \textbf{Recursive training.} Models trained on the output of earlier models lose the tails of their distributions (Shumailov et al., 2024), a loss avoided when real data accumulate (Gerstgrasser et al., 2024). Lemma~\ref{lem:echo} is a one-dimensional statement of why the share of independent input matters and why it matters more under drift.
+\item \textbf{Evaluation of agents.} Proposition~\ref{prop:nonid} bears on monitors that sample a trajectory at a fixed number of points. Two populations of runs can agree on every such sample and differ in what individual runs did.
+\end{itemize}
+
+\section{Related work}\label{sec:related}
+
+\begin{itemize}
+\item \textbf{Sorting networks and the weak order.} Routes from $w_0$ are reduced words of the longest permutation, and uniformly random ones are the random sorting networks of Angel et al. (2007). Stanley (1984) and Edelman and Greene (1987) count them. Lemmas~\ref{lem:inv} to \ref{lem:count} and Lemma~\ref{lem:rev} are standard or immediate from that work. The local count is the number of moves available at a line, its down-degree in the weak order. Reiner et al. (2018) study the expected down-degree along random maximal chains of related posets.
+\item \textbf{321-avoiding permutations.} These are the fully commutative elements (Billey et al., 1993), and their inversion graphs are bipartite permutation graphs. I have not found Theorem~\ref{thm:match} stated, and it may be known in the language of heaps or scheduling.
+\item \textbf{Optimal transport.} The formula of Theorem~\ref{thm:snap} is the one-dimensional Wasserstein identity (Vallender, 1974) applied step by step.
+\item \textbf{Populations and individuals.} That a law of a population need not hold for its members is long established (Molenaar, 2004). Daniels (1952) found that no pilot of 4,063 was average on ten body measurements. The present contribution is a model small enough for the gap to be counted exactly.
+\item \textbf{The self-sorting array.} The companion paper (Sabine, 2026c) reanalyses the published delayed gratification score with both rulers and gives the philosophical reading. Two earlier essays contain the first versions of the code (Sabine, 2026a, 2026b).
+\end{itemize}
+
+\section{Limits}
+
+\begin{itemize}
+\item \textbf{The model is narrow.} It has one kind of move, one fixed end and no feedback. The tracker of Section~\ref{sec:tracker} is a separate model and is not coupled to the array.
+\item \textbf{The census is finite.} Table~\ref{tab:census} stops at eight elements. Conjectures~\ref{conj:frac} and \ref{conj:limit} are open.
+\item \textbf{The transfer to learning systems and to institutions is by analogy.} Weight merging, reward modelling and voting are not averages of sorting routes. The results apply to them only where their operation is, or approximates, a mean over trajectories or judgements that can disagree in sign.
+\item \textbf{Novelty is not established.} Theorem~\ref{thm:c1}, Theorem~\ref{thm:peak} and Theorem~\ref{thm:match} have short proofs from standard tools. They may be known.
+\end{itemize}
+
+\section{Code, data and the use of AI tools}
+
+\lead{Reproducibility.} Python code that recomputes every number, table and figure is provided with this paper. It uses only the standard library, except that the figures need matplotlib. All counts over routes are exact. The census of Table~\ref{tab:census} was computed by two independent implementations that agree in every entry.
+\begin{itemize}
+\item \texttt{code/check1.py} verifies Theorem~\ref{thm:c1}(i) for every line of up to eight elements and the monotone mean up to nine.
+\item \texttt{code/check2.py} verifies Theorems~\ref{thm:peak} and \ref{thm:match} for every line of up to nine elements, Corollary~\ref{cor:blocks} for groups of up to six, and Proposition~\ref{prop:mix} for $n\le7$.
+\item \texttt{code/census.py} computes Table~\ref{tab:census} and the figures quoted for 361542.
+\item \texttt{code/check4.py} verifies Proposition~\ref{prop:layered} for $n\le7$ and the examples of Proposition~\ref{prop:nonid}.
+\item \texttt{code/make\_data.py} and \texttt{code/make\_figs.py} produce the data and the figures.
+\end{itemize}
+
+\lead{Use of AI tools.} The proofs of Theorem~\ref{thm:c1}, Proposition~\ref{prop:layered}, Theorems~\ref{thm:peak} and \ref{thm:match}, Proposition~\ref{prop:mix}, Theorem~\ref{thm:snap} and Proposition~\ref{prop:nonid} were first drafted with OpenAI's GPT-6.3 Astra in response to my questions about the model. Anthropic's Claude Fable 5.2 then checked each proof step by step, wrote independent code that confirmed every stated count, and assisted with drafting. No AI system is an author. I take responsibility for the statements and for the use I make of these tools.
+
+\section*{References}
+
+{\small
+\bibent Ahuja, R. K., Magnanti, T. L., \& Orlin, J. B. (1993). \emph{Network flows: Theory, algorithms, and applications}. Prentice Hall.
+\bibent Angel, O., Holroyd, A. E., Romik, D., \& Virág, B. (2007). Random sorting networks. \emph{Advances in Mathematics, 215}(2), 839–868. \url{https://doi.org/10.1016/j.aim.2007.05.019}
+\bibent Arrow, K. J. (1951). \emph{Social choice and individual values}. Wiley.
+\bibent Billey, S. C., Jockusch, W., \& Stanley, R. P. (1993). Some combinatorial properties of Schubert polynomials. \emph{Journal of Algebraic Combinatorics, 2}(4), 345–374. \url{https://doi.org/10.1023/A:1022419800503}
+\bibent Björner, A., \& Brenti, F. (2005). \emph{Combinatorics of Coxeter groups}. Springer.
+\bibent Chakraborty, S., Qiu, J., Yuan, H., et al. (2024). MaxMin-RLHF: Alignment with diverse human preferences. arXiv:2402.08925. \url{https://doi.org/10.48550/arXiv.2402.08925}
+\bibent Christiano, P. F., Leike, J., Brown, T. B., Martic, M., Legg, S., \& Amodei, D. (2017). Deep reinforcement learning from human preferences. In \emph{Advances in Neural Information Processing Systems 30} (pp. 4299–4307). \url{https://arxiv.org/abs/1706.03741}
+\bibent Daniels, G. S. (1952). \emph{The “average man”?} (Technical Note WCRD 53-7). Aero Medical Laboratory, Wright Air Development Center, Wright-Patterson Air Force Base.
+\bibent Edelman, P., \& Greene, C. (1987). Balanced tableaux. \emph{Advances in Mathematics, 63}(1), 42–99. \url{https://doi.org/10.1016/0001-8708(87)90063-6}
+\bibent Feffer, M., Heidari, H., \& Lipton, Z. C. (2023). Moral Machine or tyranny of the majority? \emph{Proceedings of the AAAI Conference on Artificial Intelligence, 37}(5). \url{https://doi.org/10.1609/aaai.v37i5.25739}
+\bibent Feller, W. (1968). \emph{An introduction to probability theory and its applications} (Vol. 1, 3rd ed.). Wiley.
+\bibent Föllmer, H., Wu, C.-T., \& Yor, M. (2000). On weak Brownian motions of arbitrary order. \emph{Annales de l'Institut Henri Poincaré, Probabilités et Statistiques, 36}(4), 447–487. \url{https://doi.org/10.1016/S0246-0203(00)00133-3}
+\bibent Gerstgrasser, M., Schaeffer, R., Dey, A., Rafailov, R., Korbak, T., Sleight, H., et al. (2024). Is model collapse inevitable? Breaking the curse of recursion by accumulating real and synthetic data. In \emph{Proceedings of the First Conference on Language Modeling (COLM 2024)}. \url{https://doi.org/10.52202/087200-0178}
+\bibent Hansen, N., \& Ostermeier, A. (2001). Completely derandomized self-adaptation in evolution strategies. \emph{Evolutionary Computation, 9}(2), 159–195. \url{https://doi.org/10.1162/106365601750190398}
+\bibent Harvey, A. C. (1989). \emph{Forecasting, structural time series models and the Kalman filter}. Cambridge University Press.
+\bibent Izmailov, P., Podoprikhin, D., Garipov, T., Vetrov, D., \& Wilson, A. G. (2018). Averaging weights leads to wider optima and better generalization. In \emph{Proceedings of the 34th Conference on Uncertainty in Artificial Intelligence} (pp. 876–885). \url{https://arxiv.org/abs/1803.05407}
+\bibent Kalman, R. E. (1960). A new approach to linear filtering and prediction problems. \emph{Journal of Basic Engineering, 82}(1), 35–45. \url{https://doi.org/10.1115/1.3662552}
+\bibent Knuth, D. E. (1998). \emph{The art of computer programming: Vol. 3. Sorting and searching} (2nd ed.). Addison-Wesley.
+\bibent List, C., \& Pettit, P. (2002). Aggregating sets of judgments: An impossibility result. \emph{Economics and Philosophy, 18}(1), 89–110. \url{https://doi.org/10.1017/S0266267102001098}
+\bibent Lovász, L., \& Plummer, M. D. (1986). \emph{Matching theory}. North-Holland.
+\bibent McMahan, H. B., Moore, E., Ramage, D., Hampson, S., \& Agüera y Arcas, B. (2017). Communication-efficient learning of deep networks from decentralized data. In \emph{Proceedings of the 20th International Conference on Artificial Intelligence and Statistics} (PMLR 54, pp. 1273–1282).
+\bibent Molenaar, P. C. M. (2004). A manifesto on psychology as idiographic science: Bringing the person back into scientific psychology, this time forever. \emph{Measurement: Interdisciplinary Research and Perspectives, 2}(4), 201–218. \url{https://doi.org/10.1207/s15366359mea0204_1}
+\bibent Muth, J. F. (1960). Optimal properties of exponentially weighted forecasts. \emph{Journal of the American Statistical Association, 55}(290), 299–306. \url{https://doi.org/10.1080/01621459.1960.10482064}
+\bibent Ouyang, L., Wu, J., Jiang, X., Almeida, D., Wainwright, C., Mishkin, P., et al. (2022). Training language models to follow instructions with human feedback. In \emph{Advances in Neural Information Processing Systems 35} (pp. 27730–27744). \url{https://arxiv.org/abs/2203.02155}
+\bibent Polyak, B. T., \& Juditsky, A. B. (1992). Acceleration of stochastic approximation by averaging. \emph{SIAM Journal on Control and Optimization, 30}(4), 838–855. \url{https://doi.org/10.1137/0330046}
+\bibent Reiner, V., Tenner, B. E., \& Yong, A. (2018). Poset edge densities, nearly reduced words, and barely set-valued tableaux. \emph{Journal of Combinatorial Theory, Series A, 158}, 66–125. \url{https://doi.org/10.1016/j.jcta.2018.03.010}
+\bibent Sabine, A. (2026a). \emph{The Eagle, the Mole and the Journey to B: A sandtray reading of a sorting experiment, written for William Blake’s bicentenary} [Preprint]. Zenodo. \url{https://doi.org/10.5281/zenodo.25388808}
+\bibent Sabine, A. (2026b, 19 December). How the Mole became the Eagle: Mortal computation, averaged journeys and the view from nowhere [Preprint]. Zenodo. \url{https://doi.org/10.5281/zenodo.25421250}
+\bibent Sabine, A. (2026c). \emph{A path no one walks: Does the Eagle know what is in the pit?} Manuscript submitted to arXiv, 28 December 2026.
+\bibent Shumailov, I., Shumaylov, Z., Zhao, Y., Papernot, N., Anderson, R., \& Gal, Y. (2024). AI models collapse when trained on recursively generated data. \emph{Nature, 631}, 755–759. \url{https://doi.org/10.1038/s41586-024-07566-y}
+\bibent Sorensen, T., Moore, J., Fisher, J., Gordon, M., Mireshghallah, N., Rytting, C. M., et al. (2024). Position: A roadmap to pluralistic alignment. In \emph{Proceedings of the 41st International Conference on Machine Learning} (PMLR 235, pp. 46280–46302).
+\bibent Stanley, R. P. (1984). On the number of reduced decompositions of elements of Coxeter groups. \emph{European Journal of Combinatorics, 5}(4), 359–372. \url{https://doi.org/10.1016/S0195-6698(84)80039-6}
+\bibent Vallender, S. S. (1974). Calculation of the Wasserstein distance between probability distributions on the line. \emph{Theory of Probability and Its Applications, 18}(4), 784–786. \url{https://doi.org/10.1137/1118101}
+\bibent Wortsman, M., Ilharco, G., Gadre, S. Y., Roelofs, R., Gontijo-Lopes, R., Morcos, A. S., et al. (2022). Model soups: Averaging weights of multiple fine-tuned models improves accuracy without increasing inference time. In \emph{Proceedings of the 39th International Conference on Machine Learning} (PMLR 162, pp. 23965–23998).
+\bibent Zhang, T., Goldstein, A., \& Levin, M. (2025). Classical sorting algorithms as a model of morphogenesis: Self-sorting arrays reveal unexpected competencies in a minimal model of basal intelligence. \emph{Adaptive Behavior, 33}(1), 25–54. \url{https://doi.org/10.1177/10597123241269740}
+}
+
+\end{document}
