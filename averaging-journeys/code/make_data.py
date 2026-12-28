@@ -1,5 +1,5 @@
-"""Compute the numbers behind the figures and tables of the companion paper. Standard library only.
-Writes ../data/companion_results.json. About two minutes (the n = 8 census is separate, see census.py)."""
+"""Compute the numbers behind the figures and tables of the paper. Standard library only.
+Writes ../data/results.json. About two minutes (the n = 8 census is separate, see census.py)."""
 import itertools, json, math
 from fractions import Fraction
 from collections import defaultdict, Counter
@@ -107,4 +107,4 @@ for n in range(2, 10):
             c["avoid321"] += 1; ok321 &= U[p] == n-lis(p)-d
     peak[n] = dict(c, peak_bound=ok, formula_321=ok321); print("peak", n, peak[n], flush=True)
 OUT["peak"] = peak
-Path(__file__).resolve().parent.parent.joinpath("data", "companion_results.json").write_text(json.dumps(OUT, indent=1))
+Path(__file__).resolve().parent.parent.joinpath("data", "results.json").write_text(json.dumps(OUT, indent=1))

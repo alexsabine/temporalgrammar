@@ -1,10 +1,10 @@
-"""Draw the figures of the companion paper from data/companion_results.json. Needs matplotlib."""
+"""Draw the figures of the paper from data/results.json. Needs matplotlib."""
 import json, math, itertools
 from pathlib import Path
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 ROOT = Path(__file__).resolve().parent.parent; OUT = ROOT/"figs"; OUT.mkdir(exist_ok=True)
-D = json.loads((ROOT/"data"/"companion_results.json").read_text())
+D = json.loads((ROOT/"data"/"results.json").read_text())
 BLUE, RED, INK, GREY, GREEN = "#1F4E8C", "#C8471C", "#111111", "#9A9A9A", "#2E7D5B"
 plt.rcParams.update({"font.family": "sans-serif", "font.sans-serif": ["Liberation Sans", "Arial", "DejaVu Sans"],
     "font.size": 8.5, "axes.linewidth": 0.6, "legend.frameon": False, "pdf.fonttype": 42,
