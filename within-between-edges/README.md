@@ -1,7 +1,6 @@
-# Averaging Journeys in a Self-Sorting Array
+# Within, Between and at the Edges
 
-Code and data for "Averaging Journeys in a Self-Sorting Array: Exact Results on Setbacks,
-Cancellation and What Pooled Records Hide" (Alexander Sabine, 28 December 2026).
+Code and data for "Within, Between and at the Edges: What Pooling Erases in a Self-Sorting Array" (Alexander Sabine, 28 December 2026).
 
 Python 3.9 or later. Standard library only, except `make_figs.py`, which needs matplotlib.
 All counts over routes are exact (integers and fractions).
